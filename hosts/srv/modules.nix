@@ -75,6 +75,7 @@ in
     ../../modules/server/automations
     ../../modules/server/claudio
     ../../modules/server/claudoist
+    ../../modules/server/etcd-backup
     ../../modules/server/incident-investigator
     ../../modules/server/kvm
     ../../modules/server/nanoclaw
@@ -390,6 +391,16 @@ in
     nodeExporter = {
       enable = true;
       openFirewallFrom = [ "192.168.168.0/23" ];
+    };
+
+    # Nightly darkstar etcd snapshot into /srv/nfs/etcd-backups (02:30), which
+    # the 03:00 restic run carries to B2. Needs the os:etcd:backup talosconfig
+    # at /var/lib/etcd-backup/talosconfig (see the module header); skips until
+    # it exists.
+    etcdBackup = {
+      enable = true;
+      clusterName = "darkstar";
+      endpoint = "192.168.168.10";
     };
 
     # Orca headless server, tailnet-only. After the rebuild run `orca pair` as
