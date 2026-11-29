@@ -66,6 +66,26 @@ in
         '';
       };
 
+      vfioPciIds = lib.mkOption {
+        type = lib.types.listOf (lib.types.strMatching "[0-9a-f]{4}:[0-9a-f]{4}");
+        default = [ ];
+        example = [ "8086:3ea0" ];
+        description = ''
+          PCI vendor:device IDs to hand to vfio-pci at boot, for passing whole
+          devices through to a guest. Non-empty turns on the IOMMU
+          (`intel_iommu=on iommu=pt`), loads vfio-pci in the initrd, claims
+          the listed IDs there, and adds `softdep i915 pre: vfio-pci` so an
+          Intel iGPU is bound to vfio-pci before i915 can grab it. The host
+          loses that device (an iGPU means no host console output, which a
+          headless hypervisor never uses). Needs a reboot; `switch` alone
+          does not rebind a device already owned by i915.
+
+          srv uses it for the UHD 620 (8086:3ea0) passed to darkstar-wk01 for
+          Silo/Jellyfin Quick Sync transcoding. Its MX250 (10de:1d13) has no
+          NVENC encoder, so it is not passed through.
+        '';
+      };
+
       routing = {
         enable = lib.mkEnableOption "KVM network routing and NAT configuration";
 
@@ -157,9 +177,26 @@ in
     # kernel default). See that option for the full rationale and the
     # reboot caveat. extraModprobeConfig is types.lines, so this composes
     # with any other host's modprobe options.
-    boot.extraModprobeConfig = lib.mkIf (
-      cfg.haltPollNs != null
-    ) "options kvm halt_poll_ns=${toString cfg.haltPollNs}";
+    boot.extraModprobeConfig = lib.concatStringsSep "\n" (
+      lib.optional (cfg.haltPollNs != null) "options kvm halt_poll_ns=${toString cfg.haltPollNs}"
+      ++ lib.optionals (cfg.vfioPciIds != [ ]) [
+        "options vfio-pci ids=${lib.concatStringsSep "," cfg.vfioPciIds}"
+        "softdep i915 pre: vfio-pci"
+      ]
+    );
+
+    # PCI passthrough (server.kvm.vfioPciIds): IOMMU on, vfio-pci claims the
+    # devices from the initrd, before any host driver loads.
+    boot.kernelParams = lib.mkIf (cfg.vfioPciIds != [ ]) [
+      "intel_iommu=on"
+      "iommu=pt"
+      "vfio-pci.ids=${lib.concatStringsSep "," cfg.vfioPciIds}"
+    ];
+    boot.initrd.kernelModules = lib.mkIf (cfg.vfioPciIds != [ ]) [
+      "vfio_pci"
+      "vfio"
+      "vfio_iommu_type1"
+    ];
 
     # Optional routing configuration
     boot.kernel.sysctl = lib.mkIf cfg.routing.enable (

@@ -372,6 +372,9 @@ in
       # regresses. Applies on the next reboot (kvm stays pinned while VMs
       # run); write /sys/module/kvm/parameters/halt_poll_ns for a live change.
       haltPollNs = 0;
+      # Intel UHD 620 iGPU, passed through to darkstar-wk01 for Quick Sync
+      # transcoding (Silo, Jellyfin). See the option's description.
+      vfioPciIds = [ "8086:3ea0" ];
     };
 
     postgres = {
