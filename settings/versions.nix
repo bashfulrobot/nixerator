@@ -81,6 +81,19 @@
       hash = "sha256-vL0rA/+9gonLGqCwyCETtnB+lHW+VAWHPipKyaVbYBA=";
     };
 
+    # Insomnia CLI. Same repo and core@ tags as the GUI app; asset is
+    # inso-linux-x64-<version>.tar.xz (a vercel/pkg binary, wrapped in an FHS env).
+    # updatePolicy = "manual": update-pkg does not know the asset name; bump
+    # version + hash by hand (nix store prefetch-file <url>).
+    inso = {
+      source = "github-release";
+      repo = "Kong/insomnia";
+      version = "13.5.0";
+      tagPrefix = "core@";
+      updatePolicy = "manual";
+      hash = "sha256-CNWNMLf+BG/2pB9gus4wjfcaJTLhk8WhZdxFV/yl1eI=";
+    };
+
     # Context-compression CLI (headroomlabs-ai/headroom), consumed by the
     # claude-code module's cfg/headroom.nix. Ships only as a PyPI package
     # (`headroom-ai`) with heavy optional ML extras -- there is no nixpkgs
