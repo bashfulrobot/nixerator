@@ -1,4 +1,9 @@
-{ lib, config, ... }:
+{
+  lib,
+  config,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.archetypes.claudeWorkHost;
@@ -27,5 +32,8 @@ in
       };
     };
     system.ssh.enable = true;
+
+    # drive-share tests in claude-skills (`just drive-share-test`) need zip
+    environment.systemPackages = [ pkgs.zip ];
   };
 }
