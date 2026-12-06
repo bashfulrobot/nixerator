@@ -307,11 +307,11 @@
     "claude-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1796532146,
-        "narHash": "sha256-57hDsDWPx2XM9rZYVJmewCd1Zj1UaV9jl606Y6UKdU8=",
+        "lastModified": 1796537591,
+        "narHash": "sha256-GSUV12OWeUwULbECvhM3R7F6pZim7fwIU7MZlBdK0eA=",
         "ref": "refs/heads/main",
-        "rev": "8ed1461bdfc28ad0a60eedf730226a5e9b4885bf",
-        "revCount": 565,
+        "rev": "b8644cefd0fc83b23eb7193bdc6304a956826cba",
+        "revCount": 566,
         "type": "git",
         "url": "ssh://git@github.com/bashfulrobot/claude-skills"
       },
