@@ -327,11 +327,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796607013,
-        "narHash": "sha256-rJmS+epTZTdsv/KEbOfk/C1KYtucyMoVLSegADm2br8=",
+        "lastModified": 1796612501,
+        "narHash": "sha256-JH9/E9FbZOwZYdslNmFqap4xSPRqqo0E03vtPDFch4I=",
         "owner": "bashfulrobot",
         "repo": "claudio",
-        "rev": "86d7dfdf8c9f82ad0407c0e2e23eb561d8a2e9f7",
+        "rev": "b07d7bc38a3c7543091cdbf2ae147778205da658",
         "type": "github"
       },
       "original": {
