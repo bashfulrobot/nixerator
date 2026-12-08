@@ -41,6 +41,9 @@
     "slackAppToken": "{{ op://nixerator/clanky-slack-app/Default-clanky-App-Token }}",
     "signalAccount": "{{ op://nixerator/nanoclaw-signal-account/credential }}"
   },
+  "hermes": {
+    "anthropicApiKey": "{{ op://automation/hermes-claude-api-key/credential }}"
+  },
   "grafana": {
     "dashboardsToken": "{{ op://automation/grafana-cloud-dashboards/token }}"
   }

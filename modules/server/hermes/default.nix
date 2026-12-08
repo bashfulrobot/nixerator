@@ -31,8 +31,7 @@ in
       type = lib.types.path;
       default = "/var/lib/hermes";
       description = ''
-        Mounted at /opt/data: config, sessions, memory, skills and the Claude
-        OAuth token. The image takes ownership of it on start.
+        Mounted at /opt/data: config, sessions, memory and skills. The image takes ownership of it on start.
       '';
     };
 
@@ -42,13 +41,12 @@ in
       description = "Container memory cap. srv also hosts the darkstar VMs.";
     };
 
-    claudeTokenFile = lib.mkOption {
+    anthropicApiKeyFile = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
       description = ''
-        Runtime path to a `claude setup-token` value. Passed to the container as
-        CLAUDE_CODE_OAUTH_TOKEN for the Claude subscription plugin. Never a
-        store path. A rotated value needs a unit restart.
+        Runtime path to a Claude Console API key. Passed to the container as
+        ANTHROPIC_API_KEY. Never a store path. A rotated value needs a unit restart.
       '';
     };
   };
@@ -75,21 +73,21 @@ in
             "--pids-limit=1024"
             "--shm-size=1g"
           ];
-          environmentFiles = lib.optional (cfg.claudeTokenFile != null) "/run/hermes/env";
+          environmentFiles = lib.optional (cfg.anthropicApiKeyFile != null) "/run/hermes/env";
         };
       };
     };
 
-    systemd.services.docker-hermes = lib.mkIf (cfg.claudeTokenFile != null) {
+    systemd.services.docker-hermes = lib.mkIf (cfg.anthropicApiKeyFile != null) {
       serviceConfig = {
-        LoadCredential = [ "claude-token:${toString cfg.claudeTokenFile}" ];
+        LoadCredential = [ "anthropic-api-key:${toString cfg.anthropicApiKeyFile}" ];
         RuntimeDirectory = "hermes";
         RuntimeDirectoryMode = "0700";
       };
       preStart = ''
         umask 077
-        printf 'CLAUDE_CODE_OAUTH_TOKEN=%s\n' \
-          "$(<"$CREDENTIALS_DIRECTORY/claude-token")" > /run/hermes/env
+        printf 'ANTHROPIC_API_KEY=%s\n' \
+          "$(<"$CREDENTIALS_DIRECTORY/anthropic-api-key")" > /run/hermes/env
       '';
     };
 

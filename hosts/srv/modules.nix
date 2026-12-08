@@ -34,6 +34,10 @@ let
   nanoclawReady = hasNanoclawKeys nanoclawSecrets;
   nanoclawSignalReady = nanoclawReady && hasNanoclawKeys nanoclawSignalSecrets;
 
+  # Same flow as the nanoclaw keys: gopass, render, root-only file.
+  hermesApiKeyReady = lib.hasAttrByPath [ "hermes" "anthropicApiKey" ] secrets;
+  hermesApiKeyPath = "/run/hermes-secrets/anthropic-api-key";
+
   nanoclawSecretPath = name: "${nanoclawSecretsDir}/${name}";
   installNanoclawSecret =
     name: key:
@@ -489,11 +493,11 @@ in
       publish.lan.enable = false;
     };
 
-    # Hermes Agent trial. CLI via `hermes` on srv. Claude auth is NanoClaw's
-    # setup-token, so both share plan limits and revocation.
+    # Hermes Agent trial. CLI via `hermes` on srv. Claude auth is its own
+    # Console API key (monthly plan credit), see hermesApiKeyReady above.
     hermes = {
       enable = true;
-      claudeTokenFile = lib.mkIf nanoclawReady (nanoclawSecretPath "claude-token");
+      anthropicApiKeyFile = lib.mkIf hermesApiKeyReady hermesApiKeyPath;
     };
 
     # server.nanoclaw: see the NanoClaw note below, above warnings.
@@ -535,6 +539,18 @@ in
     )
   );
 
+  system.activationScripts.hermesSecrets = lib.mkIf hermesApiKeyReady (
+    lib.stringAfter [ "etc" ] (
+      secretsLib.installValue {
+        jq = "${pkgs.jq}/bin/jq";
+        secretsFile = secretsLib.file globals;
+        path = ".hermes.anthropicApiKey";
+        dest = hermesApiKeyPath;
+        mode = "0400";
+      }
+    )
+  );
+
   warnings =
     lib.optional (!nanoclawReady) ''
       server.nanoclaw is configured on srv but DISABLED: add the nanoclaw keys
@@ -558,7 +574,7 @@ in
       # so /srv/nfs is the only remaining backup target on srv.
       backupPaths = [
         "/srv/nfs"
-        # Hermes memory, sessions and skills (also its OAuth token).
+        # Hermes memory, sessions and skills.
         config.server.hermes.dataDir
       ]
       # NanoClaw state (agent groups and memory, session DBs, Slack wiring)
