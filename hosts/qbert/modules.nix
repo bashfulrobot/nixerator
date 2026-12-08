@@ -169,7 +169,7 @@
       # flashAttention = false no longer turns it off. Set flashAttentionOff to
       # rerun the comparison. kvCacheType stays unset: the 32k KV cache is
       # 640 MiB, so q8_0 saves less than one expert layer.
-      contextLength = 65536;
+      inherit (globals.ai) contextLength;
       # Free the VRAM after 30 idle minutes. The next request pays the reload
       # (about 11 s).
       keepAlive = "30m";

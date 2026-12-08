@@ -424,7 +424,12 @@ in
             npm = "@ai-sdk/openai-compatible";
             name = "Ollama (remote, Tailscale)";
             options.baseURL = "http://${cfg.remoteOllama.host}:${toString cfg.remoteOllama.port}/v1";
-            models = lib.genAttrs ([ cfg.remoteOllama.model ] ++ cfg.remoteOllama.extraModels) (_: { });
+            models = lib.genAttrs ([ cfg.remoteOllama.model ] ++ cfg.remoteOllama.extraModels) (_: {
+              limit = {
+                context = globals.ai.contextLength;
+                output = globals.ai.outputLimit;
+              };
+            });
           };
         };
       };
