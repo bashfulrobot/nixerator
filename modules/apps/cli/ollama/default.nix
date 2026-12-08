@@ -108,6 +108,20 @@ in
         '';
       };
 
+      webUi = {
+        enable = lib.mkEnableOption "Open WebUI, a loopback-only browser chat with file upload for this Ollama";
+
+        port = lib.mkOption {
+          type = lib.types.port;
+          default = 8088;
+          description = ''
+            Loopback port for Open WebUI. The first account created there
+            becomes the admin. The model picker lists every model ollama has,
+            including ":cloud" tags, which send the chat off this machine.
+          '';
+        };
+      };
+
       defaultOpencodeModel = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = null;
@@ -251,6 +265,33 @@ in
     networking.firewall.interfaces.tailscale0.allowedTCPPorts = lib.mkIf cfg.serveOnTailscale [
       cfg.port
     ];
+
+    services.open-webui = lib.mkIf cfg.webUi.enable {
+      enable = true;
+      host = "127.0.0.1";
+      inherit (cfg.webUi) port;
+      # Setting this replaces the NixOS module's default set, so the three
+      # telemetry opt-outs are repeated here.
+      environment = {
+        ANONYMIZED_TELEMETRY = "False";
+        DO_NOT_TRACK = "True";
+        SCARF_NO_ANALYTICS = "True";
+        OLLAMA_BASE_URL = "http://127.0.0.1:${toString cfg.port}";
+        # Without this the values below only seed the database on first start.
+        ENABLE_PERSISTENT_CONFIG = "False";
+        ENABLE_OPENAI_API = "False";
+        ENABLE_WEB_SEARCH = "False";
+        ENABLE_COMMUNITY_SHARING = "False";
+        ENABLE_VERSION_UPDATE_CHECK = "False";
+        ENABLE_EVALUATION_ARENA_MODELS = "False";
+        # No model downloads from Hugging Face. Uploaded files go to the model
+        # whole instead of through retrieval, so the context length is the cap.
+        OFFLINE_MODE = "True";
+        RAG_EMBEDDING_ENGINE = "ollama";
+        RAG_EMBEDDING_MODEL = "nomic-embed-text";
+        BYPASS_EMBEDDING_AND_RETRIEVAL = "True";
+      };
+    };
 
     services.ollama = {
       enable = true;

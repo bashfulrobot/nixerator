@@ -160,17 +160,21 @@
       defaultOpencodeModel = globals.ai.localCodeModel;
       extraOpencodeModels = globals.ai.extraModels;
       # Ollama defaults the context window to a few thousand tokens, which
-      # truncates long opencode sessions. 32k is the working size for the
-      # 22 GB Qwen3.6 35B-A3B (65% on the GPU, 35% on the CPU).
+      # truncates long opencode sessions. 64k is the working size for Qwen3.6
+      # 35B-A3B: on ollama 0.40.16 (2026-12-07) it decoded at 55 tokens/s with a
+      # full 64k prompt, against 62 with a full 32k one.
       # Flash attention is left at ollama's automatic default. The 2026-10-20
       # test (55 tokens/s off, 25 on at 32k) ran on an older ollama. On 0.40 the
       # automatic default decodes at 58 tokens/s at 32k (2026-10-31) and
       # flashAttention = false no longer turns it off. Set flashAttentionOff to
       # rerun the comparison. kvCacheType stays unset: the 32k KV cache is
       # 640 MiB, so q8_0 saves less than one expert layer.
-      contextLength = 32768;
-      # Keep the model resident: skips the 11 s reload after 5 min idle.
-      keepAlive = "-1";
+      contextLength = 65536;
+      # Free the VRAM after 30 idle minutes. The next request pays the reload
+      # (about 11 s).
+      keepAlive = "30m";
+      # Browser chat with file upload on http://127.0.0.1:8088.
+      webUi.enable = true;
       # srv and the Mac use this server as their opencode model over Tailscale.
       serveOnTailscale = true;
     };
