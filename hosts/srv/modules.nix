@@ -489,9 +489,12 @@ in
       publish.lan.enable = false;
     };
 
-    # Hermes Agent trial. CLI via `hermes` on srv. Claude auth is a one-time
-    # `hermes auth add anthropic --type oauth`; the token stays in dataDir.
-    hermes.enable = true;
+    # Hermes Agent trial. CLI via `hermes` on srv. Claude auth is NanoClaw's
+    # setup-token, so both share plan limits and revocation.
+    hermes = {
+      enable = true;
+      claudeTokenFile = lib.mkIf nanoclawReady (nanoclawSecretPath "claude-token");
+    };
 
     # server.nanoclaw: see the NanoClaw note below, above warnings.
     nanoclaw = lib.mkIf nanoclawReady {
