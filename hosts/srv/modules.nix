@@ -75,6 +75,7 @@ in
     ../../modules/server/automations
     ../../modules/server/claudio
     ../../modules/server/claudoist
+    ../../modules/server/hermes
     ../../modules/server/etcd-backup
     ../../modules/server/incident-investigator
     ../../modules/server/kvm
@@ -488,6 +489,10 @@ in
       publish.lan.enable = false;
     };
 
+    # Hermes Agent trial. CLI via `hermes` on srv. Claude auth is a one-time
+    # `hermes auth add anthropic --type oauth`; the token stays in dataDir.
+    hermes.enable = true;
+
     # server.nanoclaw: see the NanoClaw note below, above warnings.
     nanoclaw = lib.mkIf nanoclawReady {
       enable = true;
@@ -550,6 +555,8 @@ in
       # so /srv/nfs is the only remaining backup target on srv.
       backupPaths = [
         "/srv/nfs"
+        # Hermes memory, sessions and skills (also its OAuth token).
+        config.server.hermes.dataDir
       ]
       # NanoClaw state (agent groups and memory, session DBs, Slack wiring)
       # plus nanoclaw-backup's consistent vault/central-DB dumps (02:45, ahead
