@@ -56,6 +56,11 @@ rec {
   # qwen3:14b.
   ai = {
     localCodeModel = "qwen3.6:35b-a3b";
+    # Context window qbert serves, and the largest single reply. opencode needs
+    # both per model: without them it never compacts and replies get truncated
+    # once a session fills the window.
+    contextLength = 65536;
+    outputLimit = 16384;
     # Extra models offered next to the default in opencode (qbert's own
     # provider and srv/Mac's remote one). Each is pulled on qbert and joins the
     # model picker; the default stays localCodeModel. Local tags only: Kimi K3

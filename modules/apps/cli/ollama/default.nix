@@ -347,7 +347,15 @@ in
             npm = "@ai-sdk/openai-compatible";
             name = "Ollama (local)";
             options.baseURL = "http://${endpoint}/v1";
-            models = lib.genAttrs ([ cfg.defaultOpencodeModel ] ++ cfg.extraOpencodeModels) (_: { });
+            models = lib.genAttrs ([ cfg.defaultOpencodeModel ] ++ cfg.extraOpencodeModels) (
+              _:
+              lib.optionalAttrs (cfg.contextLength != null) {
+                limit = {
+                  context = cfg.contextLength;
+                  output = globals.ai.outputLimit;
+                };
+              }
+            );
           };
         };
       })
