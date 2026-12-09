@@ -21,6 +21,7 @@ in
         cauldron.enable = true;
         obsidian.enable = true;
         signal.enable = true;
+        telegram.enable = true;
         typora.enable = true;
         typora.nautilusIntegration = true;
       };
