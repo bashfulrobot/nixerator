@@ -35,8 +35,17 @@ let
   nanoclawSignalReady = nanoclawReady && hasNanoclawKeys nanoclawSignalSecrets;
 
   # Same flow as the nanoclaw keys: gopass, render, root-only file.
-  hermesApiKeyReady = lib.hasAttrByPath [ "hermes" "anthropicApiKey" ] secrets;
-  hermesApiKeyPath = "/run/hermes-secrets/anthropic-api-key";
+  # Env var name -> secrets.json path. Each present key is installed root-only
+  # under /run/hermes-secrets and passed to the container (server.hermes).
+  hermesSecrets = lib.filterAttrs (_: path: lib.hasAttrByPath path secrets) {
+    ANTHROPIC_API_KEY = [
+      "hermes"
+      "anthropicApiKey"
+    ];
+    # Shared with the other Todoist automations (gopass todoist/credential).
+    TODOIST_API_KEY = [ "todoist_token" ];
+  };
+  hermesSecretPath = name: "/run/hermes-secrets/${name}";
 
   nanoclawSecretPath = name: "${nanoclawSecretsDir}/${name}";
   installNanoclawSecret =
@@ -494,10 +503,10 @@ in
     };
 
     # Hermes Agent trial. CLI via `hermes` on srv. Claude auth is its own
-    # Console API key (monthly plan credit), see hermesApiKeyReady above.
+    # Console API key (monthly plan credit); Todoist feeds its MCP server.
     hermes = {
       enable = true;
-      anthropicApiKeyFile = lib.mkIf hermesApiKeyReady hermesApiKeyPath;
+      secretEnvFiles = lib.mapAttrs (name: _: hermesSecretPath name) hermesSecrets;
     };
 
     # server.nanoclaw: see the NanoClaw note below, above warnings.
@@ -539,15 +548,18 @@ in
     )
   );
 
-  system.activationScripts.hermesSecrets = lib.mkIf hermesApiKeyReady (
-    lib.stringAfter [ "etc" ] (
-      secretsLib.installValue {
-        jq = "${pkgs.jq}/bin/jq";
-        secretsFile = secretsLib.file globals;
-        path = ".hermes.anthropicApiKey";
-        dest = hermesApiKeyPath;
-        mode = "0400";
-      }
+  system.activationScripts.hermesSecrets = lib.stringAfter [ "etc" ] (
+    lib.concatStrings (
+      lib.mapAttrsToList (
+        name: path:
+        secretsLib.installValue {
+          jq = "${pkgs.jq}/bin/jq";
+          secretsFile = secretsLib.file globals;
+          path = "." + lib.concatStringsSep "." path;
+          dest = hermesSecretPath name;
+          mode = "0400";
+        }
+      ) hermesSecrets
     )
   );
 
