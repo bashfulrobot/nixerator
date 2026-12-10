@@ -522,6 +522,7 @@ in
         passwordFile = hermesSecretPath "GH_TOKEN";
       };
       secretEnvFiles = lib.mapAttrs (name: _: hermesSecretPath name) hermesSecrets;
+      ghTokenEnv = if hermesSecrets ? GH_TOKEN then "GH_TOKEN" else null;
     };
 
     # server.nanoclaw: see the NanoClaw note below, above warnings.
