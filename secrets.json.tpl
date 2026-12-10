@@ -42,7 +42,8 @@
     "signalAccount": "{{ op://nixerator/nanoclaw-signal-account/credential }}"
   },
   "hermes": {
-    "anthropicApiKey": "{{ op://automation/hermes-claude-api-key/credential }}"
+    "anthropicApiKey": "{{ op://automation/hermes-claude-api-key/credential }}",
+    "githubToken": "{{ op://automation/6t6rsjnjmkpp64merpt2wor4dy/token }}"
   },
   "grafana": {
     "dashboardsToken": "{{ op://automation/grafana-cloud-dashboards/token }}"

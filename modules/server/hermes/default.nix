@@ -41,12 +41,37 @@ in
       description = "Container memory cap. srv also hosts the darkstar VMs.";
     };
 
-    anthropicApiKeyFile = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
+    registryLogin = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            registry = lib.mkOption {
+              type = lib.types.str;
+              example = "ghcr.io";
+            };
+            username = lib.mkOption { type = lib.types.str; };
+            passwordFile = lib.mkOption {
+              type = lib.types.str;
+              description = "Runtime path to the registry token. Never a store path.";
+            };
+          };
+        }
+      );
       default = null;
+      description = "Credentials for pulling a private image. Null for a public one.";
+    };
+
+    secretEnvFiles = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = { };
+      example = {
+        ANTHROPIC_API_KEY = "/run/hermes-secrets/ANTHROPIC_API_KEY";
+      };
       description = ''
-        Runtime path to a Claude Console API key. Passed to the container as
-        ANTHROPIC_API_KEY. Never a store path. A rotated value needs a unit restart.
+        Env var name to a runtime file holding its value. Each file is read
+        through LoadCredential at unit start and passed to the container, so
+        values never reach the nix store. Never a store path. A rotated value
+        needs a unit restart.
       '';
     };
   };
@@ -62,6 +87,9 @@ in
         backend = lib.mkDefault "docker";
         containers.hermes = {
           inherit (cfg) image;
+          login = lib.mkIf (cfg.registryLogin != null) {
+            inherit (cfg.registryLogin) registry username passwordFile;
+          };
           cmd = [
             "gateway"
             "run"
@@ -73,22 +101,24 @@ in
             "--pids-limit=1024"
             "--shm-size=1g"
           ];
-          environmentFiles = lib.optional (cfg.anthropicApiKeyFile != null) "/run/hermes/env";
+          environmentFiles = lib.optional (cfg.secretEnvFiles != { }) "/run/hermes/env";
         };
       };
     };
 
-    systemd.services.docker-hermes = lib.mkIf (cfg.anthropicApiKeyFile != null) {
+    systemd.services.docker-hermes = lib.mkIf (cfg.secretEnvFiles != { }) {
       serviceConfig = {
-        LoadCredential = [ "anthropic-api-key:${toString cfg.anthropicApiKeyFile}" ];
+        LoadCredential = lib.mapAttrsToList (name: path: "${name}:${path}") cfg.secretEnvFiles;
         RuntimeDirectory = "hermes";
         RuntimeDirectoryMode = "0700";
       };
       preStart = ''
         umask 077
-        printf 'ANTHROPIC_API_KEY=%s\n' \
-          "$(<"$CREDENTIALS_DIRECTORY/anthropic-api-key")" > /run/hermes/env
-      '';
+        : > /run/hermes/env
+      ''
+      + lib.concatMapStrings (name: ''
+        printf '%s=%s\n' ${name} "$(<"$CREDENTIALS_DIRECTORY/${name}")" >> /run/hermes/env
+      '') (lib.attrNames cfg.secretEnvFiles);
     };
 
     # "-" owner: do not undo the ownership the image sets.
