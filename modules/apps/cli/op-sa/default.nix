@@ -100,6 +100,28 @@ let
     '';
   };
 
+  # Fast-forward of srv's op-sa clone from the bare repo on the same host.
+  op-sa-pull = pkgs.writeShellApplication {
+    name = "op-sa-pull";
+    runtimeInputs = [ pkgs.git ];
+    text = ''
+      store=${lib.escapeShellArg cfg.pull.storePath}
+      bare=${lib.escapeShellArg cfg.pull.bareRepo}
+      if [[ ! -d "$store/.git" ]]; then
+        echo "op-sa-pull: $store is not a clone; run op-sa-store-setup.sh" >&2
+        exit 2
+      fi
+      # The user's gitconfig stays out: an insteadOf there could redirect it.
+      export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+      origin="$(git -C "$store" remote get-url origin)"
+      if [[ "$origin" != "$bare" ]]; then
+        echo "op-sa-pull: origin is $origin, expected $bare. Refusing." >&2
+        exit 2
+      fi
+      git -C "$store" pull --ff-only --quiet
+    '';
+  };
+
   # Bash rules for the op-sa agent. Everything runs without a prompt because
   # Dustin approved the whole job when op-sa-task asked; `opencode run` has no
   # one to answer an ask. Network clients and environment dumps stay denied,
@@ -210,26 +232,7 @@ in
         Unit.Description = "Fast-forward the op-sa gopass store from the local bare repo";
         Service = {
           Type = "oneshot";
-          ExecStart = "${pkgs.writeShellApplication {
-            name = "op-sa-pull";
-            runtimeInputs = [ pkgs.git ];
-            text = ''
-              store=${lib.escapeShellArg cfg.pull.storePath}
-              bare=${lib.escapeShellArg cfg.pull.bareRepo}
-              if [[ ! -d "$store/.git" ]]; then
-                echo "op-sa-pull: $store is not a clone; run op-sa-store-setup.sh" >&2
-                exit 2
-              fi
-              # The user's gitconfig stays out: an insteadOf there could redirect it.
-              export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
-              origin="$(git -C "$store" remote get-url origin)"
-              if [[ "$origin" != "$bare" ]]; then
-                echo "op-sa-pull: origin is $origin, expected $bare. Refusing." >&2
-                exit 2
-              fi
-              git -C "$store" pull --ff-only --quiet
-            '';
-          }}/bin/op-sa-pull";
+          ExecStart = "${op-sa-pull}/bin/op-sa-pull";
         };
       };
     };
