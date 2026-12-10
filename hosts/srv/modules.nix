@@ -44,6 +44,11 @@ let
     ];
     # Shared with the other Todoist automations (gopass todoist/credential).
     TODOIST_API_KEY = [ "todoist_token" ];
+    # j5-bot, a separate GitHub user: opens PRs and reviews, never merges.
+    GH_TOKEN = [
+      "hermes"
+      "githubToken"
+    ];
   };
   hermesSecretPath = name: "/run/hermes-secrets/${name}";
 

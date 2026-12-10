@@ -29,6 +29,8 @@ nanoclaw-claude-token/credential	op://nixerator/nanoclaw-claude-token/credential
 nanoclaw-onecli-db-password/password	op://nixerator/nanoclaw-onecli-db-password/3fqxhcsfzyenwg3rdblflsclgi
 nanoclaw-signal-account/credential	op://nixerator/nanoclaw-signal-account/credential
 automation/hermes-claude-api-key/credential	op://automation/hermes-claude-api-key/credential
+# "J5 GitHub Personal Access Token" (j5-bot classic PAT, repo scope); the title has spaces, so the item ID.
+automation/j5-github-personal-access-token/token	op://automation/6t6rsjnjmkpp64merpt2wor4dy/token
 clanky-slack-app/bot-user-oauth-token	op://nixerator/clanky-slack-app/Bot-User-Oauth-Token
 clanky-slack-app/app-token	op://nixerator/clanky-slack-app/Default-clanky-App-Token
 grafana-cloud-dashboards/token	op://automation/grafana-cloud-dashboards/token
