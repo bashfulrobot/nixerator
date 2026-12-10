@@ -94,8 +94,14 @@ in
             "gateway"
             "run"
           ];
-          # No published ports, no Docker socket, no other host paths.
-          volumes = [ "${cfg.dataDir}:/opt/data" ];
+          # No published ports, no Docker socket. The secrets file is mounted
+          # read-only for Hermes' `secrets.command` source: in gateway mode
+          # Hermes gives tool commands and MCP servers only values from its
+          # .env or a secret source, never from the container environment.
+          volumes = [
+            "${cfg.dataDir}:/opt/data"
+          ]
+          ++ lib.optional (cfg.secretEnvFiles != { }) "/run/hermes/env:/run/secrets/hermes.env:ro";
           extraOptions = [
             "--memory=${cfg.memory}"
             "--pids-limit=1024"
@@ -118,7 +124,12 @@ in
       ''
       + lib.concatMapStrings (name: ''
         printf '%s=%s\n' ${name} "$(<"$CREDENTIALS_DIRECTORY/${name}")" >> /run/hermes/env
-      '') (lib.attrNames cfg.secretEnvFiles);
+      '') (lib.attrNames cfg.secretEnvFiles)
+      # Readable by the container's `hermes` user (uid 10000) only.
+      + ''
+        chown 10000:10000 /run/hermes/env
+        chmod 0400 /run/hermes/env
+      '';
     };
 
     # "-" owner: do not undo the ownership the image sets.
