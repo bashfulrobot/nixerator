@@ -6,6 +6,7 @@
 }:
 let
   cfg = config.server.hermes;
+  docker = "${config.virtualisation.docker.package}/bin/docker";
 
   # `hermes` on the host runs the CLI inside the gateway container, so chat,
   # `hermes auth` and `hermes gateway setup` all share its state.
@@ -61,6 +62,17 @@ in
       description = "Credentials for pulling a private image. Null for a public one.";
     };
 
+    ghTokenEnv = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "GH_TOKEN";
+      description = ''
+        Name of a secretEnvFiles entry whose token logs `gh` in (stored in the
+        data dir's home) at each container start. Hermes strips GH_TOKEN and
+        GITHUB_TOKEN from every command it runs, so `gh` needs its own login.
+      '';
+    };
+
     secretEnvFiles = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       default = { };
@@ -77,6 +89,13 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = cfg.ghTokenEnv == null || lib.hasAttr cfg.ghTokenEnv cfg.secretEnvFiles;
+        message = "server.hermes.ghTokenEnv must name a secretEnvFiles entry.";
+      }
+    ];
+
     virtualisation = {
       docker = {
         enable = true;
@@ -129,6 +148,19 @@ in
       + ''
         chown 10000:10000 /run/hermes/env
         chmod 0400 /run/hermes/env
+      '';
+      # Refresh gh's stored login from the current token, so a rotation in
+      # gopass carries through on restart. Non-fatal: J5 runs without gh.
+      postStart = lib.optionalString (cfg.ghTokenEnv != null) ''
+        for _ in $(seq 60); do
+          [ "$(${docker} inspect -f '{{.State.Running}}' hermes 2>/dev/null)" = true ] && break
+          sleep 1
+        done
+        ${docker} exec -i -u 10000 -e HOME=/opt/data/home hermes \
+          env -u GH_TOKEN -u GITHUB_TOKEN sh -c \
+          'gh auth login --hostname github.com --git-protocol https --insecure-storage --with-token && gh auth setup-git' \
+          < "$CREDENTIALS_DIRECTORY/${cfg.ghTokenEnv}" \
+          || echo "hermes: gh login failed; J5 has no GitHub access" >&2
       '';
     };
 
