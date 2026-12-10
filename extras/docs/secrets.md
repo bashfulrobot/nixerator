@@ -28,10 +28,11 @@
   install the 1Password CLI. `modules/apps/cli/render-secrets/tests/no-op-in-automation.bats`
   fails when server modules, `secauto-pull` or `hosts/srv/modules.nix` call `op`,
   install it, or read the service-account token.
-- The 1Password service-account tooling is retired: no token file, no
+- The old 1Password service-account tooling is retired: no token file, no
   `setup-op-token`, `rotate-op-token` or `op-toggle`, no `onepassword` key in the
-  template, and the old bootstrap scripts are gone. 1Password itself stays, used
-  through the desktop app only.
+  template, and the old bootstrap scripts are gone. A new, narrow use exists for
+  interactive work only: `op-sa` on qbert and srv, see "1Password service
+  account (op-sa)" below. No automation depends on it.
 
 The sections below cover the 1Password flow first, then the gopass snapshot
 (see "Automation secrets").
@@ -302,8 +303,8 @@ plaintext docs in this repo and don't grant access on their own.
 Plain `render-secrets` reads gopass and uses no 1Password auth. The commands that
 do call `op` (`render-secrets --from op`, `import-secrets-to-gopass`,
 `fetch-signatures`) use the 1Password desktop app: the CLI integration prompts for
-approval per the app's settings. There is no service-account token anywhere in this
-repo.
+approval per the app's settings. The only service-account token is the op-sa one
+(below), kept in its own gopass store on qbert and srv, never in this repo.
 
 ## Automation secrets (secauto)
 
@@ -381,7 +382,7 @@ Cut-over state:
 - fish exports no 1Password token. `op` at the desk uses the desktop app.
 - `claudoist` and `incident-investigator` (and their cloudflared tunnels) on srv no longer use `op run` or the service-account token. `secretsLib.gopassRun` (`lib/secrets.nix`) replaces every `op://vault/item/field` value in the service environment with the first line of the gopass entry `vault/item/field` (slugged like `--mirror`), then execs the command. A missing or empty entry stops the service and names the variable and entry, never a value. Restarting them needs only the local GPG key.
 - The `claudoist-helper` user unit on qbert holds the key only in its own environment (resolved by `secretsLib.gopassRun` at start). The DankBar claudoist widget reads the helper over an owner-only unix socket in `$XDG_RUNTIME_DIR` and never needs the key, so no key file is written. The Mac's SwiftBar plugin still reads its own token file.
-- Nothing uses the service account any more. The tooling was removed after the gopass cut-over (see `secrets-roadmap.md`).
+- No automation uses a service account. The old tooling was removed after the gopass cut-over (see `secrets-roadmap.md`). The op-sa wrapper below is interactive only.
 - `render-secrets` defaults to `--from gopass` on every host (`RENDER_SECRETS_FROM` overrides it). `--from op` (`just render-secrets-op`) remains for restoring the identity-class keys on a new workstation.
 
 ### Cluster sync (homelab)
@@ -393,6 +394,37 @@ A user timer fires at 06:30 (persistent, with up to 10 minutes of random delay) 
 The unit refuses to run, and fails, unless `~/git/homelab` is on `main` with no local edits to the script or the map. If the GPG key needs a passphrase that gpg-agent no longer has cached, the run fails until the key is unlocked once. A failed run leaves the cluster's previous Secrets in place.
 
 Run it by hand with `systemctl --user start homelab-secret-sync`, and read the result with `journalctl --user -u homelab-secret-sync`.
+
+## 1Password service account (op-sa)
+
+`op` with no biometric prompt, for Dustin and for opencode on the local model.
+qbert and srv only. Never the Mac, never Claude Code. Module:
+`apps.cli.op-sa` (`modules/apps/cli/op-sa/`).
+
+| Command | Who | What |
+| --- | --- | --- |
+| `op-sa <op args>` | Dustin, the opencode `op-sa` agent | `op` as the service account. The token is exported in that one process, which execs `op`: never in argv, never in the calling shell. |
+| `op-sa-task "<job>"` | Claude Code, after Dustin approves | Runs `opencode run --agent op-sa` on the local model with all output discarded, then prints only `RESULT: ok` or `RESULT: failed`. The session store lives in a per-run directory removed on exit. |
+
+Where the token lives: its own gopass store, mounted as `op-sa` (entry
+`op-sa/token`), encrypted to its own passphrase-less GPG key `op-sa automation`.
+That key is on qbert and srv only. qbert writes the store and pushes to a bare
+repo on srv (`~/git/op-sa-store.git`); srv's `op-sa-pull` timer fast-forwards its
+clone from it every 5 minutes. No GitHub remote, so the Mac never gets the store
+or the key, unlike secauto. Setup, once, on qbert:
+`extras/helpers/op-sa-store-setup.sh`; it ends with the insert command.
+
+How Claude Code is kept out: the dk plugin's `guard-secret-commands` hook
+(claude-skills) denies `op-sa`, any gopass command naming `op-sa/`, a
+`OP_SERVICE_ACCOUNT_TOKEN=` assignment or export, and `opencode ... op-sa`, and
+answers `op-sa-task` with an approval prompt. So Claude can ask for secrets work
+to be done and learns only whether it worked. `op-sa` also refuses to run when
+`CLAUDECODE` is set. That is advisory: Claude runs as the same user and could
+decrypt the store, so the hook is the boundary. Keep the service account scoped
+to the vaults its jobs need.
+
+Rotation: replace the token in 1Password, then rerun step 1 the setup script
+prints (insert on qbert). srv follows within 5 minutes.
 
 ## Accessing in modules
 

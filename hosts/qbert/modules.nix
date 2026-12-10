@@ -153,6 +153,14 @@
       };
     };
 
+    # 1Password service account for Dustin and the opencode op-sa agent (never
+    # Claude Code, never the Mac). qbert writes the op-sa store and pushes it
+    # to the bare repo on srv. Setup: extras/helpers/op-sa-store-setup.sh.
+    op-sa = {
+      enable = true;
+      agentModel = "ollama/${globals.ai.localCodeModel}";
+    };
+
     ollama = {
       enable = true;
       acceleration = "rocm";
