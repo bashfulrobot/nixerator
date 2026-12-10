@@ -41,6 +41,26 @@ in
       description = "Container memory cap. srv also hosts the darkstar VMs.";
     };
 
+    registryLogin = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            registry = lib.mkOption {
+              type = lib.types.str;
+              example = "ghcr.io";
+            };
+            username = lib.mkOption { type = lib.types.str; };
+            passwordFile = lib.mkOption {
+              type = lib.types.str;
+              description = "Runtime path to the registry token. Never a store path.";
+            };
+          };
+        }
+      );
+      default = null;
+      description = "Credentials for pulling a private image. Null for a public one.";
+    };
+
     secretEnvFiles = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       default = { };
@@ -67,6 +87,9 @@ in
         backend = lib.mkDefault "docker";
         containers.hermes = {
           inherit (cfg) image;
+          login = lib.mkIf (cfg.registryLogin != null) {
+            inherit (cfg.registryLogin) registry username passwordFile;
+          };
           cmd = [
             "gateway"
             "run"

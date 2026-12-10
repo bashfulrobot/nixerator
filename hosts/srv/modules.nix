@@ -511,6 +511,16 @@ in
     # Console API key (monthly plan credit); Todoist feeds its MCP server.
     hermes = {
       enable = true;
+      # J5's own image (bashfulrobot/j5): the Hermes base plus gh. Built and
+      # pushed from qbert with `just push`; pin the printed sha and digest.
+      image = "ghcr.io/bashfulrobot/j5:4ffbc1398719@sha256:4a4f24197ffc0424d389af2eda4f01f9951edbcdeb390883327b654569397cdd";
+      # The private package grants alive-is-j5 read, and its token has
+      # read:packages, so the same token pulls the image and serves as GH_TOKEN.
+      registryLogin = lib.mkIf (hermesSecrets ? GH_TOKEN) {
+        registry = "ghcr.io";
+        username = "alive-is-j5";
+        passwordFile = hermesSecretPath "GH_TOKEN";
+      };
       secretEnvFiles = lib.mapAttrs (name: _: hermesSecretPath name) hermesSecrets;
     };
 
