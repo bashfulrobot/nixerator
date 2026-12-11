@@ -536,6 +536,25 @@ in
       ghTokenEnv = if hermesSecrets ? GH_TOKEN then "GH_TOKEN" else null;
       # Rendered by render-secrets from gopass documents/j5-signing-key.
       gitSigningKeyFile = "/home/dustin/.config/hermes/j5-signing-key";
+      kubeconfigFile = "/home/dustin/.config/hermes/j5-kubeconfig";
+      # J5 logs in as dustin, one key per host (gopass documents/j5-ssh-<host>).
+      # The matching public keys are in each host's authorizedKeys.
+      sshHosts =
+        lib.genAttrs [ "qbert" "srv" ] (host: {
+          keyFile = "/home/dustin/.config/hermes/j5-ssh-${host}";
+        })
+        // {
+          # The Mac: its sshd listens on 127.0.0.1:2222 only, reverse-tunnelled
+          # to qbert's localhost:2222 (donkeykong sshd-tailscale), so J5 jumps
+          # through qbert. Its key is authorized in donkeykong, not here.
+          donkeykong = {
+            keyFile = "/home/dustin/.config/hermes/j5-ssh-donkeykong";
+            hostName = "localhost";
+            port = 2222;
+            user = "dustin.krysak";
+            proxyJump = "qbert";
+          };
+        };
     };
 
     # server.nanoclaw: see the NanoClaw note below, above warnings.
@@ -648,4 +667,10 @@ in
 
   # Allow unfree packages
   nixpkgs.config.allowUnfree = true;
+
+  # J5 (Hermes on srv) logs in as dustin with its own key for this host:
+  # 1Password automation/j5-srv-ssh. Drop this line to cut J5 off here.
+  users.users.${globals.user.name}.openssh.authorizedKeys.keys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICqTkkoP0l1qYlTicKDx9g+R/pB/Z6zEwAX0m4BH9wvz j5@srv"
+  ];
 }
