@@ -13,6 +13,8 @@
 #                          model); prints only RESULT: ok or RESULT: failed.
 #   op-sa-list [filter]    item metadata only (vault, title, category), for
 #                          anyone including Claude Code. No values, no model.
+#   op-sa-check <check>    value-free checks (has, fields, refs, same, meta,
+#                          vaults), for anyone including Claude Code. No model.
 #
 # The token lives in its own gopass store, mounted as `op-sa`, encrypted to its
 # own GPG key, and synced through a bare repo on srv. Neither the key nor the
@@ -79,6 +81,23 @@ let
         | [.vault.name, .title, .category] | @tsv
       ' <<<"$json" | sort
     '';
+  };
+
+  # Value-free checks: set/empty/missing, same/differs, labels, dates, vault
+  # names. The script is op-sa-check.sh beside this file; see its header.
+  op-sa-check = pkgs.writeShellApplication {
+    name = "op-sa-check";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gnugrep
+      pkgs.gnused
+      pkgs.gopass
+      pkgs.jq
+    ];
+    text = ''
+      OP_SA=${op-sa}/bin/op-sa
+    ''
+    + builtins.readFile ./op-sa-check.sh;
   };
 
   # The broker Claude may call (after Dustin approves, via the hook's ask). It
@@ -230,6 +249,7 @@ in
       op-sa
       op-sa-task
       op-sa-list
+      op-sa-check
     ];
 
     home-manager.users.${globals.user.name} = {
