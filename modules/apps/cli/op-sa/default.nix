@@ -149,6 +149,8 @@ let
       # removed on exit. --standalone keeps the shared background service and
       # its data directory out of it.
       export XDG_DATA_HOME="$data" XDG_STATE_HOME="$data/state"
+      # No desktop-app biometric prompt from any op call in this job.
+      export OP_BIOMETRIC_UNLOCK_ENABLED=false
       prompt="Task: $task
 
       Use op-sa (the 1Password CLI as the service account) for any 1Password
@@ -208,6 +210,10 @@ let
     "env *"
     "printenv*"
     "op run --no-masking*"
+    # A bare `op` has no token, so it falls back to the 1Password desktop app
+    # and raises a biometric prompt. Only op-sa (token from gopass) is allowed.
+    "op"
+    "op *"
   ] (_: "deny");
 in
 {
