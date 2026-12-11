@@ -47,5 +47,8 @@
   },
   "grafana": {
     "dashboardsToken": "{{ op://automation/grafana-cloud-dashboards/token }}"
+  },
+  "weave": {
+    "password": "{{ op://nixerator/weave-notes/password }}"
   }
 }

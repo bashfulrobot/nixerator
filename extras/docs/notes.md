@@ -110,9 +110,21 @@ port 8000, and the firewall opens that port on `tailscale0` only.
    open the `https://qbert.<tailnet>.ts.net` address it prints.
 4. Add to Home Screen from the browser share sheet.
 
-Login is off by default. The tailnet is the boundary. To require a password,
-create an env file outside the repo containing `WEAVE_PASSWORD=...` (mode 600)
-and set `apps.cli.notes.weave.passwordFile` to its path.
+Login is required on qbert. `apps.cli.notes.weave.passwordSecret = true` takes
+the password from the rendered secrets file (`.weave.password`, from
+`op://nixerator/weave-notes/password`): `weave-password.service` writes
+`WEAVE_PASSWORD=<value>` to `/run/weave/env` (root, 0600) before each Weave
+start, so the value never enters Nix eval or the Nix store. The unit is
+`Requires=`d by `weave.service`, so while the secret is missing or empty it
+fails with an explanatory message and Weave does not start at all - the
+notebook is never served unauthenticated. A rebuild also warns at eval time
+while the key is absent. The password is rotated in 1Password, then
+`just import-secrets-to-gopass` on qbert, `just render-secrets`, and
+`systemctl restart weave` (each start re-renders the file).
+
+`apps.cli.notes.weave.passwordFile` is the alternative for a hand-managed env
+file containing `WEAVE_PASSWORD=...` (mode 600) outside the repo. The two
+options are mutually exclusive.
 
 Limits:
 
@@ -123,8 +135,9 @@ Limits:
 - Weave only serves the host it runs on. When qbert is off, the phone cannot
   read notes. Running Weave on an always-on host that also syncs the notebook
   fixes that.
-- Without a password anything on the tailnet can edit notes through Weave. The
-  build prints a warning in that case.
+- Without a password anything on the tailnet could edit notes through Weave, so
+  a host that binds a non-loopback address and sets neither `passwordSecret` nor
+  `passwordFile` gets a build warning.
 - `weave.service` runs sandboxed: `ProtectHome=tmpfs` hides everything in
   `$HOME` except `~/Notes`, so a Weave bug cannot reach `~/.ssh` or the rendered
   secrets.
@@ -166,3 +179,7 @@ The scripts in `cfg/` are plain bash 3.2, no GNU-only flags, and read
   folder, or two images share a name. Run `notes-weave-media` and read stderr.
 - `weave.service` fails to start after boot: Tailscale was not up yet. The unit
   restarts every 10 seconds until the address exists.
+- `Dependency failed for weave.service`: read `journalctl -u weave-password`.
+  `.weave.password` is missing or empty in the rendered secrets file. Add
+  `op://nixerator/weave-notes/password` in 1Password, then
+  `just import-secrets-to-gopass` on qbert and `just render-secrets`.
