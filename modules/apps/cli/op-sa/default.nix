@@ -13,7 +13,7 @@
 #                          model); prints only RESULT: ok or RESULT: failed.
 #   op-sa-list [filter]    item metadata only (vault, title, category), for
 #                          anyone including Claude Code. No values, no model.
-#   op-sa-check <check>    value-free checks (has, fields, refs, same, meta,
+#   op-sa-check <check>    value-free checks (has, fields, paths, refs, same, meta,
 #                          vaults), for anyone including Claude Code. No model.
 #   op-sa-sshkey           SSH key lifecycle for the automation vault: create
 #                          in 1Password, snapshot into gopass (writer host),

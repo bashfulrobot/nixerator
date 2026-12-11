@@ -116,6 +116,9 @@ case "$cmd" in
     fi
     echo "created $title $(fingerprint_of "$work/key.pub")"
     cat "$work/key.pub"
+    # Reference paths only, so a job can use the new key without reading it.
+    echo "ref op://$VAULT/$title/private key"
+    echo "ref op://$VAULT/$title/public key"
     ;;
 
   snapshot)
