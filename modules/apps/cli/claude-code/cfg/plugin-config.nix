@@ -67,7 +67,7 @@ let
       source = "github";
       repo = "bashfulrobot/claude-skills";
       sha =
-        if claudeSkillsRev != null then claudeSkillsRev else "8c581c375b53b8f2a66926d8f92998ba8f20f173";
+        if claudeSkillsRev != null then claudeSkillsRev else "5b97036813d2cfecefacc8c50ec7d15418ea9ec6";
     };
   };
 
