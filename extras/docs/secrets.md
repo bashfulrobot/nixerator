@@ -404,6 +404,7 @@ qbert and srv only. Never the Mac, never Claude Code. Module:
 | Command | Who | What |
 | --- | --- | --- |
 | `op-sa <op args>` | Dustin, the opencode `op-sa` agent | `op` as the service account. The token is exported in that one process, which execs `op`: never in argv, never in the calling shell. |
+| `op-sa-list [filter]` | anyone, Claude Code included | Vault, title and category of each item the service account can see, through a fixed `jq` filter. No values, no model, no prompt. |
 | `op-sa-task "<job>"` | Claude Code, after Dustin approves | Runs `opencode run --agent op-sa` on the local model with all output discarded, then prints only `RESULT: ok` or `RESULT: failed`. The session store lives in a per-run directory removed on exit. |
 
 Where the token lives: its own gopass store, mounted as `op-sa` (entry
