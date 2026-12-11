@@ -296,6 +296,28 @@ let
     harper
     kotlin-lsp
   ];
+
+  # Stylix's opencode target (upstream modules/opencode/hm.nix) builds a base16
+  # theme file, which OpenCode 2 still auto-loads from
+  # ~/.config/opencode/themes/, but selects it through programs.opencode.tui -
+  # OpenCode 1's tui.json pointer, which OpenCode 2 ignores (home-manager warns
+  # about it on every build). The theme name is hard-coded in that target.
+  stylixThemeName = "stylix";
+
+  # Only where stylix is imported: qbert has it, srv has no stylix module at
+  # all, so the option itself is absent there.
+  stylixThemed = config.stylix.enable or false;
+
+  # OpenCode 2's replacement for the tui.json pointer. It deliberately does not
+  # go through programs.opencode.cli: that option writes
+  # ~/.config/opencode/cli.json as a store symlink, and opencode owns that file
+  # - it rewrites it whenever a setting changes in the TUI, and the one it has
+  # already written here carries hand-set prompt/attention/session keys that
+  # home-manager activation would refuse to clobber. OPENCODE_CLI_CONFIG_CONTENT
+  # is opencode's own layer for this case: it is deep-merged over cli.json with
+  # the environment winning per key, so the theme is pinned declaratively while
+  # every other key stays the app's to write.
+  cliConfigLayer = builtins.toJSON { theme.name = stylixThemeName; };
 in
 {
   options = {
@@ -390,6 +412,12 @@ in
         # assets and upstream stopped publishing releases at 1.19.3, while
         # nixpkgs builds the 2.x tags from source (2.0.32 at the locked rev).
         package = pkgs.opencode;
+        # Drop the OpenCode 1 tui.json pointer stylix still sets (see
+        # stylixThemeName above). OpenCode 2 never reads tui.json, so the file
+        # was dead weight; the theme is selected through cliConfigLayer below.
+        # Where stylix is absent this is already empty and the override is a
+        # no-op.
+        tui = lib.mkForce { };
         settings = {
           lsp = lspServers;
           permission = if cfg.permissions == "guarded" then guardedPermission else permissivePermission;
@@ -435,6 +463,16 @@ in
       };
 
       home.packages = lspPackages ++ lib.optional cfg.secretsAgent.enable opencode-secrets;
+
+      # Select the stylix theme the way OpenCode 2 reads it (see cliConfigLayer
+      # above). Delivered through fish shellInit, not home.sessionVariables, for
+      # the reason the ollama module documents: this host's fish does not source
+      # hm-session-vars, so home.sessionVariables never reach the shell or its
+      # children. Gated on the fish module, so it is a no-op where fish is not
+      # enabled.
+      programs.fish.shellInit = lib.mkIf (stylixThemed && config.apps.cli.fish.enable) ''
+        set -gx OPENCODE_CLI_CONFIG_CONTENT '${cliConfigLayer}'
+      '';
 
       # The secrets skill lives here and not in claude-skills or ~/.claude/skills:
       # Claude Code loads both, and a secrets workflow written for a local model
