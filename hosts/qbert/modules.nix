@@ -217,4 +217,10 @@
       trustedBridgePrefix = "vbr-";
     };
   };
+
+  # J5 (Hermes on srv) logs in as dustin with its own key for this host:
+  # 1Password automation/j5-qbert-ssh. Drop this line to cut J5 off here.
+  users.users.${globals.user.name}.openssh.authorizedKeys.keys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINSQNDrGWFPIaUSm92mt+0iRWH48uHZ7I16I11uCD/46 j5@qbert"
+  ];
 }

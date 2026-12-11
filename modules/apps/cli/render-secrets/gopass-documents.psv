@@ -27,3 +27,9 @@ snowflake-connections-toml|documents/snowflake-connections-toml|text||||
 # An SSH Key item in the automation vault, not a nixerator Document: it is copied
 # into gopass by hand, so --documents always finds it present and skips it.
 j5-signing-key|documents/j5-signing-key|b64|~/.config/hermes/j5-signing-key|600|700|host:srv
+# J5's per-host SSH keys: it logs in as dustin, one key per host, so revoking a
+# host is dropping its public key from that host's authorizedKeys. SSH Key items
+# in the automation vault, copied into gopass by hand like j5-signing-key.
+j5-ssh-qbert|documents/j5-ssh-qbert|b64|~/.config/hermes/j5-ssh-qbert|600|700|host:srv
+j5-ssh-srv|documents/j5-ssh-srv|b64|~/.config/hermes/j5-ssh-srv|600|700|host:srv
+j5-ssh-donkeykong|documents/j5-ssh-donkeykong|b64|~/.config/hermes/j5-ssh-donkeykong|600|700|host:srv

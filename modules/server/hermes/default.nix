@@ -8,6 +8,24 @@ let
   cfg = config.server.hermes;
   docker = "${config.virtualisation.docker.package}/bin/docker";
 
+  # `ssh <name>` inside J5. Host keys are learned on first connect and kept in
+  # J5's persistent home (~/.ssh/known_hosts); a changed one is refused.
+  sshConfig = pkgs.writeText "j5-ssh.conf" (
+    lib.concatStrings (
+      lib.mapAttrsToList (name: h: ''
+        Host ${name}
+          HostName ${h.hostName}
+          User ${h.user}
+          IdentityFile /run/secrets/j5-ssh/${name}
+          IdentitiesOnly yes
+          StrictHostKeyChecking accept-new
+      ''
+      + lib.optionalString (h.port != null) "  Port ${toString h.port}\n"
+      + lib.optionalString (h.proxyJump != null) "  ProxyJump ${h.proxyJump}\n"
+      ) cfg.sshHosts
+    )
+  );
+
   # Paths are inside the container (/run/secrets/j5-git is /run/hermes/git).
   signingGitconfig = pkgs.writeText "j5-signing.gitconfig" ''
     [gpg]
@@ -95,6 +113,46 @@ in
       '';
     };
 
+    sshHosts = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.submodule (
+          { name, ... }:
+          {
+            options = {
+              keyFile = lib.mkOption {
+                type = lib.types.str;
+                description = "Runtime path to this host's private key. Never a store path.";
+              };
+              hostName = lib.mkOption {
+                type = lib.types.str;
+                default = name;
+              };
+              user = lib.mkOption {
+                type = lib.types.str;
+                default = "dustin";
+              };
+              port = lib.mkOption {
+                type = lib.types.nullOr lib.types.port;
+                default = null;
+              };
+              proxyJump = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                description = "Another sshHosts name to jump through.";
+              };
+            };
+          }
+        )
+      );
+      default = { };
+      description = ''
+        Hosts J5 can `ssh <name>` into, one key per host. Keys are copied at
+        each start to a tmpfs directory readable only by the container's hermes
+        user; a missing key only breaks that host. The ssh config is a store
+        file mounted at /etc/ssh/ssh_config.d/j5.conf.
+      '';
+    };
+
     secretEnvFiles = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       default = { };
@@ -143,7 +201,11 @@ in
             "${cfg.dataDir}:/opt/data"
           ]
           ++ lib.optional (cfg.secretEnvFiles != { }) "/run/hermes/env:/run/secrets/hermes.env:ro"
-          ++ lib.optional (cfg.gitSigningKeyFile != null) "/run/hermes/git:/run/secrets/j5-git:ro";
+          ++ lib.optional (cfg.gitSigningKeyFile != null) "/run/hermes/git:/run/secrets/j5-git:ro"
+          ++ lib.optionals (cfg.sshHosts != { }) [
+            "/run/hermes/ssh:/run/secrets/j5-ssh:ro"
+            "${sshConfig}:/etc/ssh/ssh_config.d/j5.conf:ro"
+          ];
           extraOptions = [
             "--memory=${cfg.memory}"
             "--pids-limit=1024"
@@ -184,7 +246,23 @@ in
         else
           echo "hermes: no git signing key at ${cfg.gitSigningKeyFile}; J5 commits unsigned" >&2
         fi
-      '';
+      ''
+      # Per-host SSH keys, same handling as the signing key.
+      + lib.optionalString (cfg.sshHosts != { }) (
+        ''
+          rm -rf /run/hermes/ssh
+          install -d -m 0500 -o 10000 -g 10000 /run/hermes/ssh
+        ''
+        + lib.concatStrings (
+          lib.mapAttrsToList (name: h: ''
+            if [ -s ${lib.escapeShellArg h.keyFile} ]; then
+              install -m 0400 -o 10000 -g 10000 ${lib.escapeShellArg h.keyFile} /run/hermes/ssh/${name}
+            else
+              echo "hermes: no ssh key for ${name} at ${h.keyFile}; J5 cannot reach it" >&2
+            fi
+          '') cfg.sshHosts
+        )
+      );
       # Refresh gh's stored login from the current token, so a rotation in
       # gopass carries through on restart. Non-fatal: J5 runs without gh.
       postStart = lib.optionalString (cfg.ghTokenEnv != null) ''
