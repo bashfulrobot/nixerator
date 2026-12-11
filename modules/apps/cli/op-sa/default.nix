@@ -11,6 +11,10 @@
 #   op-sa <op args>        `op` as the service account, no biometric prompt.
 #   op-sa-task "<job>"     hand a secrets job to opencode (agent op-sa, local
 #                          model); prints only RESULT: ok or RESULT: failed.
+#   op-sa-list [filter]    item metadata only (vault, title, category), for
+#                          anyone including Claude Code. No values, no model.
+#   op-sa-check <check>    value-free checks (has, fields, refs, same, meta,
+#                          vaults), for anyone including Claude Code. No model.
 #
 # The token lives in its own gopass store, mounted as `op-sa`, encrypted to its
 # own GPG key, and synced through a bare repo on srv. Neither the key nor the
@@ -52,6 +56,48 @@ let
       export OP_SERVICE_ACCOUNT_TOKEN
       exec op "$@"
     '';
+  };
+
+  # Item metadata for anyone, Claude Code included: a fixed jq filter keeps
+  # vault, title and category and drops everything else, so no field value
+  # can come out. `op item list` returns no field values in the first place;
+  # the filter is the guarantee. op's own stderr is dropped and replaced by a
+  # fixed message. The filter is a case-insensitive substring match on title.
+  op-sa-list = pkgs.writeShellApplication {
+    name = "op-sa-list";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.jq
+    ];
+    text = ''
+      filter="''${1:-}"
+      if ! json="$(env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT ${op-sa}/bin/op-sa item list --format json 2>/dev/null)"; then
+        echo "op-sa-list: op item list failed (run op-sa whoami yourself to see why)" >&2
+        exit 1
+      fi
+      jq -r --arg f "$filter" '
+        .[]
+        | select(($f == "") or (.title | ascii_downcase | contains($f | ascii_downcase)))
+        | [.vault.name, .title, .category] | @tsv
+      ' <<<"$json" | sort
+    '';
+  };
+
+  # Value-free checks: set/empty/missing, same/differs, labels, dates, vault
+  # names. The script is op-sa-check.sh beside this file; see its header.
+  op-sa-check = pkgs.writeShellApplication {
+    name = "op-sa-check";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gnugrep
+      pkgs.gnused
+      pkgs.gopass
+      pkgs.jq
+    ];
+    text = ''
+      OP_SA=${op-sa}/bin/op-sa
+    ''
+    + builtins.readFile ./op-sa-check.sh;
   };
 
   # The broker Claude may call (after Dustin approves, via the hook's ask). It
@@ -202,6 +248,8 @@ in
     environment.systemPackages = [
       op-sa
       op-sa-task
+      op-sa-list
+      op-sa-check
     ];
 
     home-manager.users.${globals.user.name} = {
