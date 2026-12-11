@@ -47,3 +47,12 @@ has no tested secrets path. The old scripts are in git history if a rollback is
 needed.
 
 Manual cleanup on each host: delete `~/.config/op/service-account-token`.
+
+## Service account back, narrowly (op-sa, 2026-12)
+
+A service account returned for interactive use only: `op-sa` and `op-sa-task`
+on qbert and srv (`apps.cli.op-sa`). Its token sits in a separate gopass store
+with its own key, synced qbert to srv over a bare repo, so it never reaches the
+Mac or GitHub. Claude Code is denied direct use by the dk secret-guard hook.
+Automation still reads gopass only. Details: `secrets.md`, "1Password service
+account (op-sa)".

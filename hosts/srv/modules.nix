@@ -76,6 +76,7 @@ in
     ../../modules/apps/cli/git
     ../../modules/apps/cli/helix
     ../../modules/apps/cli/opencode
+    ../../modules/apps/cli/op-sa
     ../../modules/apps/cli/render-secrets
     ../../modules/apps/cli/restic
     ../../modules/apps/cli/secauto-pull
@@ -136,6 +137,16 @@ in
     # opencode CLI agent + its LSP language servers (kotlin-lsp/yaml-schema-router
     # are already built for helix above, so no extra closure). Points at cloud
     # models by default; srv has no local Ollama provider wiring (qbert-only).
+    # 1Password service account for Dustin and the opencode op-sa agent (never
+    # Claude Code, never the Mac). srv holds the bare repo qbert pushes to and
+    # fast-forwards its own clone from it. Interactive use only: no unattended
+    # job here may depend on it (see the no-op-in-automation test).
+    op-sa = {
+      enable = true;
+      agentModel = "ollama-remote/${globals.ai.localCodeModel}";
+      pull.enable = true;
+    };
+
     opencode = {
       enable = true;
       # Model served by qbert's Ollama over Tailscale. srv has no GPU, so the

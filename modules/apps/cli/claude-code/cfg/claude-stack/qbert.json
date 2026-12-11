@@ -55,6 +55,10 @@
       "mode": "0644",
       "source": "claude-stack/files/docs/clipboard-and-handoffs.md"
     },
+    "${HOME}/.claude/docs/github-config.md": {
+      "mode": "0644",
+      "source": "claude-stack/files/docs/github-config.md"
+    },
     "${HOME}/.claude/docs/granola.md": {
       "mode": "0644",
       "source": "claude-stack/files/docs/granola.md"
@@ -194,7 +198,7 @@
       "state": "absent"
     },
     "cs@kong-skills": {
-      "state": "enabled"
+      "state": "disabled"
     },
     "dk-forge@claude-skills": {
       "state": "enabled"
@@ -308,6 +312,9 @@
       "state": "disabled"
     },
     "personal-admin@claude-skills": {
+      "state": "disabled"
+    },
+    "planhat@claude-skills": {
       "state": "disabled"
     },
     "playwright@claude-skills": {
