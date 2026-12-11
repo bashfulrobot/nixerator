@@ -102,11 +102,13 @@ case "$cmd" in
       exit 1
     fi
     # The create response holds the private key: only the ID leaves jq.
+    # stdin is /dev/null: with piped stdin (ssh, a script) op tries to read an item
+    # template and refuses SSH Key items.
     # op's stderr holds an error message, never the key (that is on stdout, which
     # only jq sees), so the first line is safe to show and says why it failed.
     errf="$(mktemp)"
     if ! id="$(env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT "$OP_SA" item create --category "SSH Key" \
-      --vault "$VAULT" --title "$title" --ssh-generate-key "$keytype" --format json 2>"$errf" |
+      --vault "$VAULT" --title "$title" --ssh-generate-key "$keytype" --format json 2>"$errf" </dev/null |
       jq -r '.id')" || [[ -z "$id" || "$id" == null ]]; then
       echo "failed: $(head -n 1 "$errf" | cut -c1-200)"
       rm -f "$errf"
