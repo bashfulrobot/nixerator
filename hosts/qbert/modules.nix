@@ -128,6 +128,12 @@
       weave = {
         enable = true;
         listenAddress = globals.hosts.qbert.tailscale_ip;
+        # Require a login. The password comes from the rendered secrets file
+        # (op://nixerator/weave-notes/password); weave-password.service puts it
+        # in /run/weave/env before each start and refuses to start Weave while
+        # the secret is missing, so the notebook is never served to the tailnet
+        # without a password.
+        passwordSecret = true;
       };
     };
 

@@ -278,6 +278,7 @@ for `op://nixerator/aha/credential`); `--mirror` adds the rest as
 | `todoist` | API Credential | `credential` | `secrets.todoist_token` |
 | `syncthing-gui` | Login | `username` + `password` | `secrets.syncthing.gui.*` |
 | `b2-credentials` | Secure Note | `keyID` + `applicationKey` | `secrets.restic.*.b2_account_*` (shared) |
+| `weave-notes` | Password | `password` | `secrets.weave.password`, installed by `weave-password.service` to `/run/weave/env` (root 0600) as `WEAVE_PASSWORD=` and read as `weave.service`'s `EnvironmentFile` (`apps.cli.notes.weave.passwordSecret` on qbert). Weave does not start while the entry is missing or empty, so the notebook is never served to the tailnet without a login |
 | `restic-password` | Password | `password` | `secrets.restic.{srv,workstation}.restic_password` (shared) |
 | `restic-srv` | Secure Note | `repository` + `region` | `secrets.restic.srv.{restic_repository,region}` |
 | `restic-workstation` | Secure Note | `repository` + `region` | `secrets.restic.workstation.{restic_repository,region}` |

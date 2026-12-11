@@ -4,12 +4,63 @@
   inputs,
   lib,
   pkgs,
+  secrets,
+  secretsLib,
   versions,
   ...
 }:
 
 let
   cfg = config.apps.cli.notes;
+
+  # Weave's login password. It is edited in 1Password (`weave-notes`, nixerator
+  # vault), snapshotted into gopass, and rendered into the off-store secrets
+  # file by `just render-secrets`; weave-password.service then copies it into a
+  # root-only file in /run that systemd reads as the unit's EnvironmentFile.
+  # The value never reaches Nix eval or the world-readable store
+  # (extras/docs/secrets.md, "Accessing in modules").
+  weaveSecretPath = [
+    "weave"
+    "password"
+  ];
+  weaveSecretFilter = ".${lib.concatStringsSep "." weaveSecretPath}";
+  weaveSecretRef = "op://nixerator/weave-notes/password";
+  # Presence guard only: whether the key exists, never its value.
+  hasWeaveSecret = lib.hasAttrByPath weaveSecretPath secrets;
+  weaveEnvFile = "/run/weave/env";
+  weaveEnvironmentFile = if cfg.weave.passwordSecret then weaveEnvFile else cfg.weave.passwordFile;
+
+  secretsFile = secretsLib.file globals;
+
+  # Rendered as a unit rather than an activation script (the usual shape for
+  # installValue) for two reasons: it re-renders on every weave start, so a
+  # rotated password lands with `systemctl restart weave`; and a missing or
+  # empty value stops it here with one explanatory message, so weave is never
+  # started. Without it a missing EnvironmentFile would fail weave's own start
+  # job, which Restart=on-failure would then retry every 10 seconds.
+  #
+  # The value lands verbatim after `WEAVE_PASSWORD=`, and systemd parses an
+  # environment file with shell-like quoting, so keep the password to letters
+  # and digits (no quotes, backslashes or `#`).
+  weavePassword = pkgs.writeShellScript "weave-password" ''
+    set -euo pipefail
+    export PATH=${lib.makeBinPath [ pkgs.coreutils ]}:"$PATH"
+    if ! ${pkgs.jq}/bin/jq -e ${lib.escapeShellArg "(${weaveSecretFilter} // \"\") | length > 0"} ${lib.escapeShellArg secretsFile} >/dev/null 2>&1; then
+      echo "weave-password: ${weaveSecretFilter} is missing or empty in ${secretsFile}." >&2
+      echo "weave-password: add ${weaveSecretRef} in 1Password, 'just import-secrets-to-gopass', 'just render-secrets', then 'systemctl start weave'." >&2
+      echo "weave-password: refusing to start Weave without a login password." >&2
+      exit 1
+    fi
+    ${secretsLib.installValue {
+      jq = "${pkgs.jq}/bin/jq";
+      inherit secretsFile;
+      path = weaveSecretFilter;
+      dest = weaveEnvFile;
+      mode = "0600";
+      prefix = "WEAVE_PASSWORD=";
+      suffix = "\n";
+    }}
+  '';
 
   markless = pkgs.callPackage ./build/markless.nix { inherit versions; };
   weave = pkgs.callPackage ./build/weave.nix { inherit versions; };
@@ -88,8 +139,22 @@ in
           Path to an env file containing `WEAVE_PASSWORD=...`, read by systemd.
           Without it Weave disables login and anyone who can reach the port can
           read and edit every note. The file lives outside the Nix store.
+
+          Use `passwordSecret` instead on a host whose secrets come from
+          `render-secrets`; this option is for a hand-managed file.
         '';
       };
+
+      passwordSecret = lib.mkEnableOption ''
+        the Weave login, with the password taken from the rendered secrets file
+        (`${weaveSecretFilter}`, from `${weaveSecretRef}`).
+        weave-password.service writes `WEAVE_PASSWORD=<value>` to
+        ${weaveEnvFile} (root, 0600) before each Weave start, so the value
+        never enters Nix eval or the Nix store. While the secret is missing or
+        empty that unit fails with an explanatory message and Weave does not
+        start, so the notebook is never served unauthenticated. Mutually
+        exclusive with `passwordFile`
+      '';
     };
 
     keybind = lib.mkOption {
@@ -144,12 +209,33 @@ in
     })
 
     (lib.mkIf (cfg.enable && cfg.weave.enable) {
-      warnings =
-        lib.optional (cfg.weave.passwordFile == null && cfg.weave.listenAddress != "127.0.0.1")
-          ''
-            apps.cli.notes.weave has no passwordFile and listens on ${cfg.weave.listenAddress}:
-            every device that can reach that address can read and edit all notes.
+      assertions = [
+        {
+          assertion = !(cfg.weave.passwordSecret && cfg.weave.passwordFile != null);
+          message = ''
+            apps.cli.notes.weave: set either passwordSecret (the rendered
+            secrets file) or passwordFile (a hand-managed env file), not both.
           '';
+        }
+      ];
+
+      warnings =
+        lib.optional
+          (
+            cfg.weave.passwordFile == null
+            && !cfg.weave.passwordSecret
+            && cfg.weave.listenAddress != "127.0.0.1"
+          )
+          ''
+            apps.cli.notes.weave has no password and listens on ${cfg.weave.listenAddress}:
+            every device that can reach that address can read and edit all notes.
+            Set apps.cli.notes.weave.passwordSecret = true.
+          ''
+        ++ lib.optional (cfg.weave.passwordSecret && !hasWeaveSecret) ''
+          apps.cli.notes.weave.passwordSecret is on but ${weaveSecretFilter} is not in
+          ${secretsFile}: Weave will not start. Add ${weaveSecretRef} in 1Password,
+          then run `just import-secrets-to-gopass` and `just render-secrets`.
+        '';
 
       # Weave serves <root> as a zk notebook. Its images are flattened into
       # <root>/media by notes-weave-media (before each start and every 2 minutes).
@@ -209,8 +295,10 @@ in
               SystemCallFilter = [ "@system-service" ];
               CapabilityBoundingSet = "";
             }
-            // lib.optionalAttrs (cfg.weave.passwordFile != null) {
-              EnvironmentFile = cfg.weave.passwordFile;
+            // lib.optionalAttrs (weaveEnvironmentFile != null) {
+              # Read by the manager before the sandbox applies, so a root-only
+              # file outside ProtectHome is fine.
+              EnvironmentFile = weaveEnvironmentFile;
             };
           };
         };
@@ -225,6 +313,24 @@ in
       };
 
       networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ cfg.weave.port ];
+    })
+
+    # Separate element for the same reason as the keybind block above: it must
+    # not define systemd.services.weave-password on a host that leaves
+    # passwordSecret off.
+    (lib.mkIf (cfg.enable && cfg.weave.enable && cfg.weave.passwordSecret) {
+      # RequiredBy + Before on weave.service, so a missing password fails this
+      # unit and weave is never started. No RemainAfterExit: each weave start
+      # pulls a fresh render.
+      systemd.services.weave-password = {
+        description = "Materialize the Weave login password for weave.service";
+        requiredBy = [ "weave.service" ];
+        before = [ "weave.service" ];
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = weavePassword;
+        };
+      };
     })
   ];
 }
