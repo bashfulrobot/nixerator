@@ -113,6 +113,17 @@ in
       '';
     };
 
+    kubeconfigFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = ''
+        Runtime path to J5's kubeconfig (its own ServiceAccount, no Secret read;
+        see homelab docs/j5-access.md). Copied at each start to tmpfs and mounted
+        read-only at ~/.kube/config for the container's hermes user. A missing file
+        only disables kubectl.
+      '';
+    };
+
     sshHosts = lib.mkOption {
       type = lib.types.attrsOf (
         lib.types.submodule (
@@ -202,6 +213,7 @@ in
           ]
           ++ lib.optional (cfg.secretEnvFiles != { }) "/run/hermes/env:/run/secrets/hermes.env:ro"
           ++ lib.optional (cfg.gitSigningKeyFile != null) "/run/hermes/git:/run/secrets/j5-git:ro"
+          ++ lib.optional (cfg.kubeconfigFile != null) "/run/hermes/kube/config:/opt/data/home/.kube/config:ro"
           ++ lib.optionals (cfg.sshHosts != { }) [
             "/run/hermes/ssh:/run/secrets/j5-ssh:ro"
             "${sshConfig}:/etc/ssh/ssh_config.d/j5.conf:ro"
@@ -245,6 +257,19 @@ in
           install -m 0444 -o 10000 -g 10000 ${signingGitconfig} /run/hermes/git/signing.gitconfig
         else
           echo "hermes: no git signing key at ${cfg.gitSigningKeyFile}; J5 commits unsigned" >&2
+        fi
+      ''
+      # kubeconfig for kubectl. ~/.kube is owned by hermes so kubectl can keep its
+      # discovery cache; the file itself is a read-only mount.
+      + lib.optionalString (cfg.kubeconfigFile != null) ''
+        rm -rf /run/hermes/kube
+        install -d -m 0500 -o 10000 -g 10000 /run/hermes/kube
+        install -d -m 0700 -o 10000 -g 10000 ${lib.escapeShellArg "${cfg.dataDir}/home"} ${lib.escapeShellArg "${cfg.dataDir}/home/.kube"}
+        if [ -s ${lib.escapeShellArg cfg.kubeconfigFile} ]; then
+          install -m 0400 -o 10000 -g 10000 ${lib.escapeShellArg cfg.kubeconfigFile} /run/hermes/kube/config
+        else
+          : > /run/hermes/kube/config
+          echo "hermes: no kubeconfig at ${cfg.kubeconfigFile}; kubectl disabled" >&2
         fi
       ''
       # Per-host SSH keys, same handling as the signing key.

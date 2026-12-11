@@ -536,6 +536,7 @@ in
       ghTokenEnv = if hermesSecrets ? GH_TOKEN then "GH_TOKEN" else null;
       # Rendered by render-secrets from gopass documents/j5-signing-key.
       gitSigningKeyFile = "/home/dustin/.config/hermes/j5-signing-key";
+      kubeconfigFile = "/home/dustin/.config/hermes/j5-kubeconfig";
       # J5 logs in as dustin, one key per host (gopass documents/j5-ssh-<host>).
       # The matching public keys are in each host's authorizedKeys.
       sshHosts =
