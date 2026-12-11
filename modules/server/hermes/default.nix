@@ -8,6 +8,16 @@ let
   cfg = config.server.hermes;
   docker = "${config.virtualisation.docker.package}/bin/docker";
 
+  # Paths are inside the container (/run/secrets/j5-git is /run/hermes/git).
+  signingGitconfig = pkgs.writeText "j5-signing.gitconfig" ''
+    [gpg]
+    	format = ssh
+    [user]
+    	signingkey = /run/secrets/j5-git/key
+    [commit]
+    	gpgsign = true
+  '';
+
   # `hermes` on the host runs the CLI inside the gateway container, so chat,
   # `hermes auth` and `hermes gateway setup` all share its state.
   hermesCli = pkgs.writeShellScriptBin "hermes" ''
@@ -73,6 +83,18 @@ in
       '';
     };
 
+    gitSigningKeyFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "/home/dustin/.config/hermes/j5-signing-key";
+      description = ''
+        Runtime path to an SSH private key J5's git signs commits with. At each
+        start it is copied to a tmpfs directory readable only by the container's
+        hermes user, next to a signing.gitconfig that the image's /etc/gitconfig
+        includes. A missing file leaves J5 committing unsigned. Never a store path.
+      '';
+    };
+
     secretEnvFiles = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       default = { };
@@ -120,7 +142,8 @@ in
           volumes = [
             "${cfg.dataDir}:/opt/data"
           ]
-          ++ lib.optional (cfg.secretEnvFiles != { }) "/run/hermes/env:/run/secrets/hermes.env:ro";
+          ++ lib.optional (cfg.secretEnvFiles != { }) "/run/hermes/env:/run/secrets/hermes.env:ro"
+          ++ lib.optional (cfg.gitSigningKeyFile != null) "/run/hermes/git:/run/secrets/j5-git:ro";
           extraOptions = [
             "--memory=${cfg.memory}"
             "--pids-limit=1024"
@@ -148,6 +171,19 @@ in
       + ''
         chown 10000:10000 /run/hermes/env
         chmod 0400 /run/hermes/env
+      ''
+      # Signing key for J5's git: tmpfs only, uid 10000 only. The image's
+      # /etc/gitconfig includes signing.gitconfig, and git skips a missing
+      # include, so without the key J5 just commits unsigned.
+      + lib.optionalString (cfg.gitSigningKeyFile != null) ''
+        rm -rf /run/hermes/git
+        install -d -m 0500 -o 10000 -g 10000 /run/hermes/git
+        if [ -s ${lib.escapeShellArg cfg.gitSigningKeyFile} ]; then
+          install -m 0400 -o 10000 -g 10000 ${lib.escapeShellArg cfg.gitSigningKeyFile} /run/hermes/git/key
+          install -m 0444 -o 10000 -g 10000 ${signingGitconfig} /run/hermes/git/signing.gitconfig
+        else
+          echo "hermes: no git signing key at ${cfg.gitSigningKeyFile}; J5 commits unsigned" >&2
+        fi
       '';
       # Refresh gh's stored login from the current token, so a rotation in
       # gopass carries through on restart. Non-fatal: J5 runs without gh.
