@@ -15,9 +15,10 @@
 #                          anyone including Claude Code. No values, no model.
 #   op-sa-check <check>    value-free checks (has, fields, refs, same, meta,
 #                          vaults), for anyone including Claude Code. No model.
-#   op-sa-sshkey           list SSH Key items in the automation vault, or place
-#                          one at a path under $HOME (0600, no clobber). Prints
-#                          only the public fingerprint. No model.
+#   op-sa-sshkey           SSH key lifecycle for the automation vault: create
+#                          in 1Password, snapshot into gopass (writer host),
+#                          place from either (0600, no clobber). Prints only
+#                          public fingerprints and keys. No model.
 #
 # The token lives in its own gopass store, mounted as `op-sa`, encrypted to its
 # own GPG key, and synced through a bare repo on srv. Neither the key nor the
@@ -109,11 +110,14 @@ let
     runtimeInputs = [
       pkgs.coreutils
       pkgs.gawk
+      pkgs.gnused
+      pkgs.gopass
       pkgs.jq
       pkgs.openssh
     ];
     text = ''
       OP_SA=${op-sa}/bin/op-sa
+      GOPASS_WRITER=${if cfg.gopassWriter then "1" else "0"}
     ''
     + builtins.readFile ./op-sa-sshkey.sh;
   };
@@ -223,6 +227,16 @@ in
         Model for the opencode op-sa agent, as `<provider>/<model>`. Must be
         served on Dustin's own machines (qbert's Ollama), never a hosted API:
         the agent can see the values it moves.
+      '';
+    };
+
+    gopassWriter = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        This host writes the secauto gopass store (qbert). Only here does
+        `op-sa-sshkey snapshot` copy a key into gopass; readers would push
+        unsigned commits that srv's pull refuses.
       '';
     };
 

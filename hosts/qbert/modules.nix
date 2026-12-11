@@ -159,6 +159,7 @@
     op-sa = {
       enable = true;
       agentModel = "ollama/${globals.ai.localCodeModel}";
+      gopassWriter = true;
     };
 
     ollama = {

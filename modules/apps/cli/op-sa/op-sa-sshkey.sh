@@ -1,25 +1,37 @@
-# op-sa-sshkey: place SSH keys from the 1Password `automation` vault, with no
-# model in the loop. Usable by anyone, Claude Code included.
+# op-sa-sshkey: the SSH key lifecycle for the 1Password `automation` vault, with
+# no model in the loop. 1Password is the source, gopass (secauto) the snapshot,
+# the file system the rendered copy.
 #
-# The private key goes from `op read` straight into a 0600 temp file beside the
-# destination and is moved into place; it never passes through a variable,
-# stdout or stderr. The only output is a status word, a path, and the public
-# fingerprint (public information). Only SSH Key items in the automation vault
-# are accepted; every other vault and category is refused.
+#   create    generate a new key in 1Password (asks Dustin when Claude runs it)
+#   snapshot  copy a key into gopass on the writer host (asks Dustin)
+#   place     render a key to a file, from 1Password or from gopass
+#   list      titles and public fingerprints
 #
-# $OP_SA is set by the Nix wrapper to the op-sa binary.
+# A private key only ever moves between `op read`, `gopass` and 0600 files: it
+# never passes through a variable, stdout or stderr. The output is a status
+# word, a path, a gopass entry name, a public fingerprint and, for `create`,
+# the public key, all public. Only SSH Key items in the automation vault are
+# accepted; every other vault and category is refused.
+#
+# $OP_SA (op-sa binary) and $GOPASS_WRITER (1 on the host that writes secauto)
+# are set by the Nix wrapper.
 set -euo pipefail
 
 VAULT="automation"
+GOPASS_PREFIX="ssh-keys"
 
 usage() {
   cat >&2 <<'EOF'
 usage:
-  op-sa-sshkey list                         SSH Key items in the automation vault: title, fingerprint
-  op-sa-sshkey place <item> <dest>          write the key to <dest> (0600) and <dest>.pub
-                                            placed | exists (same key) | differs (left alone)
-  op-sa-sshkey place --replace <item> <dest>  overwrite <dest> when it holds a different key
-<dest> must be under $HOME. <item> is the item title or ID.
+  op-sa-sshkey list                                SSH Key items in automation: title, fingerprint
+  op-sa-sshkey create <title> [--rsa]              new ed25519 (or RSA 4096) key in 1Password;
+                                                   prints the fingerprint and the public key
+  op-sa-sshkey snapshot <item>                     copy it into gopass as ssh-keys/<slug>/ (writer host)
+  op-sa-sshkey place [--from gopass] [--replace] <item> <dest>
+                                                   write <dest> (0600) and <dest>.pub;
+                                                   placed | exists (same key) | differs (left alone)
+<dest> must be under $HOME. <item> is the 1Password title or ID; with
+--from gopass it is the title, matched by its slug.
 EOF
   exit 2
 }
@@ -32,9 +44,35 @@ fingerprint_of() { # public key file -> SHA256 fingerprint
   ssh-keygen -l -E sha256 -f "$1" 2>/dev/null | awk '{print $2}'
 }
 
+slug() { # same rule as the gopass mirror: lowercase, other characters to -
+  printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//'
+}
+
+# Fetch an item's metadata into ITEM_ID / ITEM_TITLE, refusing non-SSH keys.
+ssh_item() {
+  local meta category
+  if ! meta="$(op_sa item get "$1" --vault "$VAULT" --format json)"; then
+    echo "missing"
+    exit 1
+  fi
+  category="$(jq -r '.category' <<<"$meta")"
+  if [[ "$category" != SSH_KEY ]]; then
+    echo "op-sa-sshkey: $1 is not an SSH Key item ($category)" >&2
+    exit 1
+  fi
+  ITEM_ID="$(jq -r '.id' <<<"$meta")"
+  ITEM_TITLE="$(jq -r '.title' <<<"$meta")"
+}
+
+# Write the private key of ITEM_ID into file $1 (already 0600).
+read_private_key() {
+  op_sa read "op://$VAULT/$ITEM_ID/private key?ssh-format=openssh" >"$1" && [[ -s "$1" ]]
+}
+
 cmd="${1:-}"
 [[ -n "$cmd" ]] || usage
 shift
+umask 077
 
 case "$cmd" in
   list)
@@ -50,12 +88,77 @@ case "$cmd" in
     done < <(jq -r '.[] | [.id, .title] | @tsv' <<<"$json")
     ;;
 
-  place)
-    replace=0
-    if [[ "${1:-}" == --replace ]]; then
-      replace=1
-      shift
+  create)
+    [[ "$#" -ge 1 && "$#" -le 2 ]] || usage
+    title="$1"
+    keytype="ed25519"
+    if [[ "${2:-}" == --rsa ]]; then
+      keytype="rsa"
+    elif [[ -n "${2:-}" ]]; then
+      usage
     fi
+    if op_sa item get "$title" --vault "$VAULT" --format json >/dev/null; then
+      echo "exists $title (not created)"
+      exit 1
+    fi
+    # The create response holds the private key: only the ID leaves jq.
+    if ! id="$(op_sa item create --category "SSH Key" --vault "$VAULT" --title "$title" \
+      --ssh-generate-key "$keytype" --format json | jq -r '.id')" || [[ -z "$id" || "$id" == null ]]; then
+      echo "failed"
+      exit 1
+    fi
+    ITEM_ID="$id"
+    work="$(mktemp -d)"
+    trap 'rm -rf "$work"' EXIT
+    if ! read_private_key "$work/key" || ! ssh-keygen -y -P "" -f "$work/key" >"$work/key.pub" 2>/dev/null; then
+      echo "created $title, but reading it back failed"
+      exit 1
+    fi
+    echo "created $title $(fingerprint_of "$work/key.pub")"
+    cat "$work/key.pub"
+    ;;
+
+  snapshot)
+    [[ "$#" -eq 1 ]] || usage
+    if [[ "${GOPASS_WRITER:-0}" != 1 ]]; then
+      echo "op-sa-sshkey: snapshot runs on the secauto writer host (qbert) only" >&2
+      exit 2
+    fi
+    ssh_item "$1"
+    entry="$GOPASS_PREFIX/$(slug "$ITEM_TITLE")"
+    work="$(mktemp -d)"
+    trap 'rm -rf "$work"' EXIT
+    if ! read_private_key "$work/key" || ! ssh-keygen -y -P "" -f "$work/key" >"$work/key.pub" 2>/dev/null; then
+      echo "failed"
+      exit 1
+    fi
+    # base64 of the exact bytes, like the gopass documents: a private key
+    # needs its trailing newline, which gopass would otherwise not keep.
+    if ! base64 -w0 "$work/key" | gopass insert -f "$entry/private-key-b64" >/dev/null 2>&1 ||
+      ! gopass insert -f "$entry/public-key" <"$work/key.pub" >/dev/null 2>&1; then
+      echo "failed (gopass insert)"
+      exit 1
+    fi
+    gopass sync >/dev/null 2>&1 || echo "op-sa-sshkey: gopass sync failed; run gopass sync" >&2
+    echo "snapshotted $entry $(fingerprint_of "$work/key.pub")"
+    ;;
+
+  place)
+    from="op"
+    replace=0
+    while [[ "${1:-}" == --* ]]; do
+      case "$1" in
+        --replace) replace=1 ;;
+        --from)
+          shift
+          from="${1:-}"
+          ;;
+        --from=*) from="${1#--from=}" ;;
+        *) usage ;;
+      esac
+      shift
+    done
+    [[ "$from" == op || "$from" == gopass ]] || usage
     [[ "$#" -eq 2 ]] || usage
     item="$1"
     dest="$2"
@@ -85,23 +188,20 @@ case "$cmd" in
         ;;
     esac
 
-    if ! meta="$(op_sa item get "$item" --vault "$VAULT" --format json)"; then
-      echo "missing"
-      exit 1
-    fi
-    category="$(jq -r '.category' <<<"$meta")"
-    id="$(jq -r '.id' <<<"$meta")"
-    if [[ "$category" != SSH_KEY ]]; then
-      echo "op-sa-sshkey: $item is not an SSH Key item ($category)" >&2
-      exit 1
-    fi
-
-    umask 077
     tmp="$(mktemp "$dir/.op-sa-sshkey.XXXXXX")"
     trap 'rm -f "$tmp" "$tmp.pub"' EXIT
-    if ! op_sa read "op://$VAULT/$id/private key?ssh-format=openssh" >"$tmp" || [[ ! -s "$tmp" ]]; then
-      echo "failed"
-      exit 1
+    if [[ "$from" == op ]]; then
+      ssh_item "$item"
+      if ! read_private_key "$tmp"; then
+        echo "failed"
+        exit 1
+      fi
+    else
+      entry="$GOPASS_PREFIX/$(slug "$item")/private-key-b64"
+      if ! gopass show -o "$entry" 2>/dev/null | base64 -d >"$tmp" 2>/dev/null || [[ ! -s "$tmp" ]]; then
+        echo "missing"
+        exit 1
+      fi
     fi
     if ! ssh-keygen -y -P "" -f "$tmp" >"$tmp.pub" 2>/dev/null; then
       echo "failed (not a usable private key)"
