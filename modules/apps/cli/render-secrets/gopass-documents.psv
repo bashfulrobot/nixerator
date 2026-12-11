@@ -23,3 +23,7 @@ filebot-license|documents/filebot-license|b64|~/.local/share/filebot/data/.licen
 homelab-flux-deploy-key|documents/homelab-flux-deploy-key|b64|~/.ssh/homelab-flux-deploy-key|600|700|host:nixerator,qbert
 homelab-flux-deploy-key.pub|documents/homelab-flux-deploy-key.pub|text|~/.ssh/homelab-flux-deploy-key.pub|644|700|host:nixerator,qbert
 snowflake-connections-toml|documents/snowflake-connections-toml|text||||
+# J5's commit-signing key (alive-is-j5, GitHub "Signing key", not an auth key).
+# An SSH Key item in the automation vault, not a nixerator Document: it is copied
+# into gopass by hand, so --documents always finds it present and skips it.
+j5-signing-key|documents/j5-signing-key|b64|~/.config/hermes/j5-signing-key|600|700|host:srv

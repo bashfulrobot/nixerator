@@ -534,6 +534,8 @@ in
       };
       secretEnvFiles = lib.mapAttrs (name: _: hermesSecretPath name) hermesSecrets;
       ghTokenEnv = if hermesSecrets ? GH_TOKEN then "GH_TOKEN" else null;
+      # Rendered by render-secrets from gopass documents/j5-signing-key.
+      gitSigningKeyFile = "/home/dustin/.config/hermes/j5-signing-key";
     };
 
     # server.nanoclaw: see the NanoClaw note below, above warnings.
