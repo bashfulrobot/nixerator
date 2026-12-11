@@ -16,6 +16,7 @@ usage() {
 usage:
   op-sa-check has <op://vault/item[/section]/field>   set | empty | missing
   op-sa-check fields <op://vault/item>                 label, type, set|empty per field
+  op-sa-check paths <op://vault/item>                  op:// ref, type, set|empty per field (refs only, no values)
   op-sa-check refs <file>                              each op:// ref in the file: set | empty | missing
   op-sa-check same <op://...field> <gopass-entry>      same | differs | missing (single-line values)
   op-sa-check meta <op://vault/item>                   created, updated, expires (if any)
@@ -101,6 +102,25 @@ case "$cmd" in
       (.fields // [])[]
       | [ ((.section.label // "") | if . == "" then "-" else . end),
           (.label // .id),
+          (.type // "-"),
+          (if ((.value // "") | tostring) == "" then "empty" else "set" end) ]
+      | @tsv
+    ' <<<"$json"
+    ;;
+
+  paths)
+    [[ "$#" -eq 1 ]] || usage
+    parse_ref "$1" || usage
+    if ! json="$(item_json)"; then
+      echo missing
+      exit 1
+    fi
+    # Reference paths are names, not secrets: vault, item title, section, label.
+    jq -r '
+      .vault.name as $v | .title as $t
+      | (.fields // [])[]
+      | select((.label // .id) != "")
+      | [ "op://\($v)/\($t)/" + (if ((.section.label // "") != "") then "\(.section.label)/" else "" end) + (.label // .id),
           (.type // "-"),
           (if ((.value // "") | tostring) == "" then "empty" else "set" end) ]
       | @tsv
