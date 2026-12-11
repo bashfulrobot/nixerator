@@ -102,11 +102,17 @@ case "$cmd" in
       exit 1
     fi
     # The create response holds the private key: only the ID leaves jq.
-    if ! id="$(op_sa item create --category "SSH Key" --vault "$VAULT" --title "$title" \
-      --ssh-generate-key "$keytype" --format json | jq -r '.id')" || [[ -z "$id" || "$id" == null ]]; then
-      echo "failed"
+    # op's stderr holds an error message, never the key (that is on stdout, which
+    # only jq sees), so the first line is safe to show and says why it failed.
+    errf="$(mktemp)"
+    if ! id="$(env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT "$OP_SA" item create --category "SSH Key" \
+      --vault "$VAULT" --title "$title" --ssh-generate-key "$keytype" --format json 2>"$errf" |
+      jq -r '.id')" || [[ -z "$id" || "$id" == null ]]; then
+      echo "failed: $(head -n 1 "$errf" | cut -c1-200)"
+      rm -f "$errf"
       exit 1
     fi
+    rm -f "$errf"
     ITEM_ID="$id"
     work="$(mktemp -d)"
     trap 'rm -rf "$work"' EXIT
