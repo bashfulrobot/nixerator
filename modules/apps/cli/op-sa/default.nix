@@ -15,6 +15,9 @@
 #                          anyone including Claude Code. No values, no model.
 #   op-sa-check <check>    value-free checks (has, fields, refs, same, meta,
 #                          vaults), for anyone including Claude Code. No model.
+#   op-sa-sshkey           list SSH Key items in the automation vault, or place
+#                          one at a path under $HOME (0600, no clobber). Prints
+#                          only the public fingerprint. No model.
 #
 # The token lives in its own gopass store, mounted as `op-sa`, encrypted to its
 # own GPG key, and synced through a bare repo on srv. Neither the key nor the
@@ -98,6 +101,21 @@ let
       OP_SA=${op-sa}/bin/op-sa
     ''
     + builtins.readFile ./op-sa-check.sh;
+  };
+
+  # SSH Key items from the automation vault only; see op-sa-sshkey.sh.
+  op-sa-sshkey = pkgs.writeShellApplication {
+    name = "op-sa-sshkey";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gawk
+      pkgs.jq
+      pkgs.openssh
+    ];
+    text = ''
+      OP_SA=${op-sa}/bin/op-sa
+    ''
+    + builtins.readFile ./op-sa-sshkey.sh;
   };
 
   # The broker Claude may call (after Dustin approves, via the hook's ask). It
@@ -250,6 +268,7 @@ in
       op-sa-task
       op-sa-list
       op-sa-check
+      op-sa-sshkey
     ];
 
     home-manager.users.${globals.user.name} = {
