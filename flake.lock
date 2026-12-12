@@ -1089,6 +1089,27 @@
         "url": "https://devimages-cdn.apple.com/design/resources/download/NY.dmg"
       }
     },
+    "nyala": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796736969,
+        "narHash": "sha256-4DGpGhaBs2uBXimoZQTVa4nJ6jP3NrIuBmw1f3aQpus=",
+        "owner": "wimpysworld",
+        "repo": "nyala",
+        "rev": "b2e7b23fcc5fc771745edebe0f665c71c6633631",
+        "type": "github"
+      },
+      "original": {
+        "owner": "wimpysworld",
+        "ref": "v0.3.0",
+        "repo": "nyala",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "antigravity-nix": "antigravity-nix",
@@ -1106,6 +1127,7 @@
         "llm-agents": "llm-agents",
         "nix-flatpak": "nix-flatpak",
         "nixpkgs": "nixpkgs",
+        "nyala": "nyala",
         "snowstorm": "snowstorm",
         "spicetify-nix": "spicetify-nix",
         "stylix": "stylix",
