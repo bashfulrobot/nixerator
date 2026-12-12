@@ -63,6 +63,15 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Terminal web browser (github.com/wimpysworld/nyala). Exposes
+    # packages.<system>.default, wrapped with a pinned Chromium; consumed via
+    # apps.cli.nyala. Pinned to the v0.3.0 tag (main reports version 0.0.0); bump
+    # the tag by hand. Follows our nixpkgs so Chromium and Go are not fetched twice.
+    nyala = {
+      url = "github:wimpysworld/nyala/v0.3.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # No nixpkgs.follows: nix-flatpak's flake declares no nixpkgs input of its
     # own to follow (verified via `nix flake lock` — an override here errors
     # as "non-existent input 'nixpkgs'").

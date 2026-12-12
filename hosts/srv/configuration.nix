@@ -151,6 +151,9 @@
     gum
     just
     keychain
+    # kitty is the default terminal on every host; srv is headless, so it only needs
+    # the xterm-kitty terminfo so SSH sessions from kitty (and nyala) behave.
+    kitty.terminfo
     kubectl
     nixfmt
     pass
