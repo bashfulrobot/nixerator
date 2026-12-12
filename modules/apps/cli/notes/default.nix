@@ -62,6 +62,35 @@ let
     }}
   '';
 
+  # Weave binds listenAddress at startup, so the address has to exist first.
+  # `After=tailscaled.service` orders the start but does not wait for the
+  # address: a switch that restarts tailscaled starts Weave while tailscale0 is
+  # still bare, the bind fails with "Cannot assign requested address (os error
+  # 99)", and the switch reports `weave.service failed` (exit 4) even though
+  # Restart=on-failure brings it back 10 seconds later. Any interface counts,
+  # not just tailscale0, so the loopback default is satisfied on the first pass.
+  weaveWaitForAddress = pkgs.writeShellScript "weave-wait-for-address" ''
+    set -euo pipefail
+    # Pinned to the two store paths it needs: nothing is taken from the
+    # inherited PATH.
+    export PATH=${
+      lib.makeBinPath [
+        pkgs.coreutils
+        pkgs.iproute2
+      ]
+    }
+    address=${lib.escapeShellArg cfg.weave.listenAddress}
+    for _ in $(seq 60); do
+      case " $(ip -4 -o addr show) " in
+      *" inet $address/"*) exit 0 ;;
+      esac
+      sleep 1
+    done
+    echo "weave-wait-for-address: $address is on no interface after 60s." >&2
+    echo "weave-wait-for-address: the tailnet address comes up with tailscaled; check 'systemctl status tailscaled' and 'tailscale status'." >&2
+    exit 1
+  '';
+
   markless = pkgs.callPackage ./build/markless.nix { inherit versions; };
   weave = pkgs.callPackage ./build/weave.nix { inherit versions; };
 
@@ -267,7 +296,12 @@ in
             serviceConfig = {
               User = globals.user.name;
               Group = "users";
-              ExecStartPre = "${notesWeaveMedia}/bin/notes-weave-media";
+              ExecStartPre = [
+                # Unprivileged, inside the unit's own sandbox: it only reads the
+                # address list (AF_NETLINK below).
+                weaveWaitForAddress
+                "${notesWeaveMedia}/bin/notes-weave-media"
+              ];
               ExecStart = "${weave}/bin/weave";
               # The Tailscale address does not exist until tailscaled is up.
               Restart = "on-failure";
@@ -289,6 +323,11 @@ in
                 "AF_INET"
                 "AF_INET6"
                 "AF_UNIX"
+                # Lets weave-wait-for-address read the interface list with `ip`.
+                # Read-only in effect: the unit runs as a normal user with an
+                # empty CapabilityBoundingSet and NoNewPrivileges, so it has no
+                # CAP_NET_ADMIN to change an address, a route or a link.
+                "AF_NETLINK"
               ];
               RestrictNamespaces = true;
               LockPersonality = true;
