@@ -908,11 +908,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795199597,
-        "narHash": "sha256-rNTG0tAptfy0pJ13Kyl/sGHERpII0NnAOc2VatR+sJY=",
+        "lastModified": 1797033921,
+        "narHash": "sha256-b82q4WUBKcv7GUGUsiWlZGL+fJG9eRCsqB9KxeXcSxI=",
         "owner": "bashfulrobot",
         "repo": "hyprflake",
-        "rev": "ffb4ffb26b32f323016de29ea988da913cc9a560",
+        "rev": "0d2ad39c89b63e96a3f330c2e74bd1450c1d2fc8",
         "type": "github"
       },
       "original": {
