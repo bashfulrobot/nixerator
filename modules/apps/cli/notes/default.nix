@@ -71,12 +71,14 @@ let
   # not just tailscale0, so the loopback default is satisfied on the first pass.
   weaveWaitForAddress = pkgs.writeShellScript "weave-wait-for-address" ''
     set -euo pipefail
+    # Pinned to the two store paths it needs: nothing is taken from the
+    # inherited PATH.
     export PATH=${
       lib.makeBinPath [
         pkgs.coreutils
         pkgs.iproute2
       ]
-    }:"$PATH"
+    }
     address=${lib.escapeShellArg cfg.weave.listenAddress}
     for _ in $(seq 60); do
       case " $(ip -4 -o addr show) " in
@@ -295,10 +297,9 @@ in
               User = globals.user.name;
               Group = "users";
               ExecStartPre = [
-                # `+`: runs as root outside the sandbox. RestrictAddressFamilies
-                # below has no AF_NETLINK, so `ip addr` cannot read the
-                # interface list under the unit's own confinement.
-                "+${weaveWaitForAddress}"
+                # Unprivileged, inside the unit's own sandbox: it only reads the
+                # address list (AF_NETLINK below).
+                weaveWaitForAddress
                 "${notesWeaveMedia}/bin/notes-weave-media"
               ];
               ExecStart = "${weave}/bin/weave";
@@ -322,6 +323,11 @@ in
                 "AF_INET"
                 "AF_INET6"
                 "AF_UNIX"
+                # Lets weave-wait-for-address read the interface list with `ip`.
+                # Read-only in effect: the unit runs as a normal user with an
+                # empty CapabilityBoundingSet and NoNewPrivileges, so it has no
+                # CAP_NET_ADMIN to change an address, a route or a link.
+                "AF_NETLINK"
               ];
               RestrictNamespaces = true;
               LockPersonality = true;
