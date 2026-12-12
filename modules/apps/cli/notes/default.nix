@@ -62,6 +62,33 @@ let
     }}
   '';
 
+  # Weave binds listenAddress at startup, so the address has to exist first.
+  # `After=tailscaled.service` orders the start but does not wait for the
+  # address: a switch that restarts tailscaled starts Weave while tailscale0 is
+  # still bare, the bind fails with "Cannot assign requested address (os error
+  # 99)", and the switch reports `weave.service failed` (exit 4) even though
+  # Restart=on-failure brings it back 10 seconds later. Any interface counts,
+  # not just tailscale0, so the loopback default is satisfied on the first pass.
+  weaveWaitForAddress = pkgs.writeShellScript "weave-wait-for-address" ''
+    set -euo pipefail
+    export PATH=${
+      lib.makeBinPath [
+        pkgs.coreutils
+        pkgs.iproute2
+      ]
+    }:"$PATH"
+    address=${lib.escapeShellArg cfg.weave.listenAddress}
+    for _ in $(seq 60); do
+      case " $(ip -4 -o addr show) " in
+      *" inet $address/"*) exit 0 ;;
+      esac
+      sleep 1
+    done
+    echo "weave-wait-for-address: $address is on no interface after 60s." >&2
+    echo "weave-wait-for-address: the tailnet address comes up with tailscaled; check 'systemctl status tailscaled' and 'tailscale status'." >&2
+    exit 1
+  '';
+
   markless = pkgs.callPackage ./build/markless.nix { inherit versions; };
   weave = pkgs.callPackage ./build/weave.nix { inherit versions; };
 
@@ -267,7 +294,13 @@ in
             serviceConfig = {
               User = globals.user.name;
               Group = "users";
-              ExecStartPre = "${notesWeaveMedia}/bin/notes-weave-media";
+              ExecStartPre = [
+                # `+`: runs as root outside the sandbox. RestrictAddressFamilies
+                # below has no AF_NETLINK, so `ip addr` cannot read the
+                # interface list under the unit's own confinement.
+                "+${weaveWaitForAddress}"
+                "${notesWeaveMedia}/bin/notes-weave-media"
+              ];
               ExecStart = "${weave}/bin/weave";
               # The Tailscale address does not exist until tailscaled is up.
               Restart = "on-failure";
