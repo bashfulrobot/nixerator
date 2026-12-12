@@ -314,9 +314,6 @@
     "personal-admin@claude-skills": {
       "state": "disabled"
     },
-    "planhat@claude-skills": {
-      "state": "disabled"
-    },
     "playwright@claude-skills": {
       "state": "disabled"
     },
