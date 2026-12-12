@@ -76,6 +76,7 @@ in
     ../../modules/apps/cli/git
     ../../modules/apps/cli/helix
     ../../modules/apps/cli/opencode
+    ../../modules/apps/cli/nyala
     ../../modules/apps/cli/op-sa
     ../../modules/apps/cli/render-secrets
     ../../modules/apps/cli/restic
@@ -124,6 +125,7 @@ in
     fish.enable = true;
     fresh-editor.enable = true;
     git.enable = true;
+    nyala.enable = true;
     # Ctrl+G in Claude Code offers to polish the prompt. No keybind: srv has no
     # compositor, so only the editor wrapper, not `text-polish.enable`.
     text-polish.editor.enable = true;

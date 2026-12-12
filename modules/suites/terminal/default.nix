@@ -25,6 +25,7 @@ in
         sessionBar.enable = true;
         cheatsheet.enable = true;
       };
+      nyala.enable = true;
       zoxide.enable = true;
     };
 
