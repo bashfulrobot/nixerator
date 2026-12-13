@@ -87,7 +87,7 @@ cat <<EOF
 Done. Next, by hand (Dustin only, never Claude):
 
   1. Insert the token on qbert, in fish (1Password desktop prompt once):
-       set -l t (op read 'op://Personal/fwsfdqbkdh365t324toki6kdea/credential'); and test -n "\$t"; and printf '%s' \$t | gopass insert -f op-sa/token >/dev/null; and gopass sync >/dev/null; and echo stored; set -e t
+       set -l t (op read 'op://automation/fgfwkruahkkud4t4gwedf3nh5u/credential'); and test -n "\$t"; and printf '%s' \$t | gopass insert -f op-sa/token >/dev/null; and gopass sync >/dev/null; and echo stored; set -e t
   2. Check without printing it:  op-sa whoami
   3. On srv after the next pull (5 min):  ssh srv op-sa whoami
   4. Recovery copy of the key: save
