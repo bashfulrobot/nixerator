@@ -49,6 +49,13 @@ let
       "hermes"
       "githubToken"
     ];
+    # Grafana Cloud service-account token (Editor) for J5's `grafana` skill
+    # (queries by default, dashboard publish only on Dustin's ask). The same
+    # token Dustin's grafana skill uses (op://automation/grafana-cloud-dashboards).
+    GRAFANA_TOKEN = [
+      "grafana"
+      "dashboardsToken"
+    ];
   };
   hermesSecretPath = name: "/run/hermes-secrets/${name}";
 
@@ -526,7 +533,7 @@ in
       enable = true;
       # J5's own image (bashfulrobot/j5): the Hermes base plus gh. Built and
       # pushed from qbert with `just push`; pin the printed sha and digest.
-      image = "ghcr.io/bashfulrobot/j5:7928e0b8089f@sha256:b98994dba27cc1e5366fa62b7757d73bf7e7912b362ffd154fb4887716862574";
+      image = "ghcr.io/bashfulrobot/j5:036fb7f915c8@sha256:8cccbd2cc3268b239f700340410a9933d03cb88e20328f4c6f71598462fb5977";
       # The private package grants alive-is-j5 read, and its token has
       # read:packages, so the same token pulls the image and serves as GH_TOKEN.
       registryLogin = lib.mkIf (hermesSecrets ? GH_TOKEN) {
