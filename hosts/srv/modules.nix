@@ -56,6 +56,12 @@ let
       "grafana"
       "dashboardsToken"
     ];
+    # Silo admin API key ("homelab", Admin > API Keys), for J5's Silo work
+    # (libraries, autoscan webhooks). It carries its owner's permissions.
+    SILO_API_KEY = [
+      "silo"
+      "apiKey"
+    ];
   };
   hermesSecretPath = name: "/run/hermes-secrets/${name}";
 

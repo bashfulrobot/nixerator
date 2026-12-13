@@ -48,6 +48,9 @@
   "grafana": {
     "dashboardsToken": "{{ op://automation/grafana-cloud-dashboards/token }}"
   },
+  "silo": {
+    "apiKey": "{{ op://automation/silo-api/credential }}"
+  },
   "weave": {
     "password": "{{ op://nixerator/weave-notes/password }}"
   }
