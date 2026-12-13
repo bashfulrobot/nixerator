@@ -49,6 +49,13 @@ let
       "hermes"
       "githubToken"
     ];
+    # Grafana Cloud service-account token (Editor) for J5's `grafana` skill
+    # (queries by default, dashboard publish only on Dustin's ask). The same
+    # token Dustin's grafana skill uses (op://automation/grafana-cloud-dashboards).
+    GRAFANA_TOKEN = [
+      "grafana"
+      "dashboardsToken"
+    ];
   };
   hermesSecretPath = name: "/run/hermes-secrets/${name}";
 
