@@ -564,7 +564,7 @@ in
       enable = true;
       # J5's own image (bashfulrobot/j5): the Hermes base plus gh. Built and
       # pushed from qbert with `just push`; pin the printed sha and digest.
-      image = "ghcr.io/bashfulrobot/j5:036fb7f915c8@sha256:8cccbd2cc3268b239f700340410a9933d03cb88e20328f4c6f71598462fb5977";
+      image = "ghcr.io/bashfulrobot/j5:2b7d2a287a4b@sha256:3772edaabc79e01689fe55707a70741ca0ddd2a2eb6cad8e0fcf18e5cff55840";
       # The private package grants alive-is-j5 read, and its token has
       # read:packages, so the same token pulls the image and serves as GH_TOKEN.
       registryLogin = lib.mkIf (hermesSecrets ? GH_TOKEN) {
