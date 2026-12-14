@@ -1334,11 +1334,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794723431,
-        "narHash": "sha256-RJImdzze4u+DClBCxLXc1lJEW+N/qzvPb26m4LDN3Uc=",
+        "lastModified": 1797279068,
+        "narHash": "sha256-3iowMIDmIaIbU7uR9+1PlnnAp0HNGcsxZPldL6bIPgQ=",
         "owner": "bashfulrobot",
         "repo": "snowstorm",
-        "rev": "e984f230a62ed14d8fbd80dbe7fe7842dc810a9f",
+        "rev": "30d7d29cfbc69b5ba41cc58bf3df6688ab7716c7",
         "type": "github"
       },
       "original": {
