@@ -76,6 +76,17 @@ let
       "arr"
       "seerrApiKey"
     ];
+    # Cronometer login (gopass automation/cronometer-creds) for the gocronometer
+    # MCP server J5 runs. The server logs in with these; timezone and the write
+    # switch are plain settings in J5's config.yaml, not secrets.
+    CRONOMETER_USERNAME = [
+      "cronometer"
+      "username"
+    ];
+    CRONOMETER_PASSWORD = [
+      "cronometer"
+      "password"
+    ];
   };
   hermesSecretPath = name: "/run/hermes-secrets/${name}";
 

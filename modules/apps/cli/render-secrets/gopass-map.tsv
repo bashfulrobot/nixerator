@@ -45,3 +45,5 @@ tableau-pat/credential	op://automation/Tableau-PAT/credential
 spotify/ncspot-client-id	op://Personal/spotify.com/ncspot-client-id
 spotify/ncspot-client-secret	op://Personal/spotify.com/ncspot-client-secret
 weave-notes/password	op://nixerator/weave-notes/password
+automation/cronometer-creds/username	op://automation/Cronometer-creds/username
+automation/cronometer-creds/password	op://automation/Cronometer-creds/password
