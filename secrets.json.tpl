@@ -51,6 +51,11 @@
   "silo": {
     "apiKey": "{{ op://automation/silo-api/credential }}"
   },
+  "arr": {
+    "radarrApiKey": "{{ op://automation/arr-tokens/radarr-api-token }}",
+    "sonarrApiKey": "{{ op://automation/arr-tokens/sonarr-api-token }}",
+    "seerrApiKey": "{{ op://automation/arr-tokens/seer-api-token }}"
+  },
   "weave": {
     "password": "{{ op://nixerator/weave-notes/password }}"
   }

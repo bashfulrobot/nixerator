@@ -62,6 +62,20 @@ let
       "silo"
       "apiKey"
     ];
+    # Radarr, Sonarr and Seerr API keys (gopass automation/arr-tokens), so J5 can
+    # read their state: is a request added, monitored, grabbed. Read-only by habit.
+    RADARR_API_KEY = [
+      "arr"
+      "radarrApiKey"
+    ];
+    SONARR_API_KEY = [
+      "arr"
+      "sonarrApiKey"
+    ];
+    SEERR_API_KEY = [
+      "arr"
+      "seerrApiKey"
+    ];
   };
   hermesSecretPath = name: "/run/hermes-secrets/${name}";
 
