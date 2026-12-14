@@ -56,6 +56,10 @@
     "sonarrApiKey": "{{ op://automation/arr-tokens/sonarr-api-token }}",
     "seerrApiKey": "{{ op://automation/arr-tokens/seer-api-token }}"
   },
+  "cronometer": {
+    "username": "{{ op://automation/Cronometer-creds/username }}",
+    "password": "{{ op://automation/Cronometer-creds/password }}"
+  },
   "weave": {
     "password": "{{ op://nixerator/weave-notes/password }}"
   }
