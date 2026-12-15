@@ -62,6 +62,35 @@ let
     }}
   '';
 
+  # Weave binds listenAddress at startup, so the address has to exist first.
+  # `After=tailscaled.service` orders the start but does not wait for the
+  # address: a switch that restarts tailscaled starts Weave while tailscale0 is
+  # still bare, the bind fails with "Cannot assign requested address (os error
+  # 99)", and the switch reports `weave.service failed` (exit 4) even though
+  # Restart=on-failure brings it back 10 seconds later. Any interface counts,
+  # not just tailscale0, so the loopback default is satisfied on the first pass.
+  weaveWaitForAddress = pkgs.writeShellScript "weave-wait-for-address" ''
+    set -euo pipefail
+    # Pinned to the two store paths it needs: nothing is taken from the
+    # inherited PATH.
+    export PATH=${
+      lib.makeBinPath [
+        pkgs.coreutils
+        pkgs.iproute2
+      ]
+    }
+    address=${lib.escapeShellArg cfg.weave.listenAddress}
+    for _ in $(seq 60); do
+      case " $(ip -4 -o addr show) " in
+      *" inet $address/"*) exit 0 ;;
+      esac
+      sleep 1
+    done
+    echo "weave-wait-for-address: $address is on no interface after 60s." >&2
+    echo "weave-wait-for-address: the tailnet address comes up with tailscaled; check 'systemctl status tailscaled' and 'tailscale status'." >&2
+    exit 1
+  '';
+
   markless = pkgs.callPackage ./build/markless.nix { inherit versions; };
   weave = pkgs.callPackage ./build/weave.nix { inherit versions; };
 
@@ -247,6 +276,45 @@ in
               Type = "oneshot";
               User = globals.user.name;
               ExecStart = "${notesWeaveMedia}/bin/notes-weave-media";
+            };
+          };
+
+          # RequiredBy + Before on weave.service, the same shape as
+          # weave-password: every weave start pulls a fresh wait, and a host
+          # whose address never arrives fails here with one message instead of
+          # looping on a failed bind. No RemainAfterExit, so a later weave
+          # restart (a switch that restarts tailscaled, or Restart=on-failure)
+          # runs the wait again rather than trusting a result from last boot.
+          # After=tailscaled.service keeps it from polling while tailscaled is
+          # still stopped during that switch.
+          weave-wait-for-address = {
+            description = "Wait for the address Weave binds to";
+            requiredBy = [ "weave.service" ];
+            before = [ "weave.service" ];
+            after = [ "tailscaled.service" ];
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = weaveWaitForAddress;
+              # It reads the interface list and nothing else: no notebook, no
+              # network sockets, no privileges. AF_NETLINK is what `ip` needs,
+              # and with an empty CapabilityBoundingSet under a normal user it
+              # carries no CAP_NET_ADMIN, so an address, a route or a link
+              # cannot be changed through it.
+              User = globals.user.name;
+              Group = "users";
+              RestrictAddressFamilies = [ "AF_NETLINK" ];
+              CapabilityBoundingSet = "";
+              NoNewPrivileges = true;
+              ProtectSystem = "strict";
+              ProtectHome = "tmpfs";
+              PrivateTmp = true;
+              PrivateDevices = true;
+              ProtectKernelTunables = true;
+              ProtectKernelModules = true;
+              ProtectControlGroups = true;
+              RestrictNamespaces = true;
+              LockPersonality = true;
+              SystemCallFilter = [ "@system-service" ];
             };
           };
 
