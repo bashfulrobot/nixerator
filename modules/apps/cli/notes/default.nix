@@ -279,6 +279,45 @@ in
             };
           };
 
+          # RequiredBy + Before on weave.service, the same shape as
+          # weave-password: every weave start pulls a fresh wait, and a host
+          # whose address never arrives fails here with one message instead of
+          # looping on a failed bind. No RemainAfterExit, so a later weave
+          # restart (a switch that restarts tailscaled, or Restart=on-failure)
+          # runs the wait again rather than trusting a result from last boot.
+          # After=tailscaled.service keeps it from polling while tailscaled is
+          # still stopped during that switch.
+          weave-wait-for-address = {
+            description = "Wait for the address Weave binds to";
+            requiredBy = [ "weave.service" ];
+            before = [ "weave.service" ];
+            after = [ "tailscaled.service" ];
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = weaveWaitForAddress;
+              # It reads the interface list and nothing else: no notebook, no
+              # network sockets, no privileges. AF_NETLINK is what `ip` needs,
+              # and with an empty CapabilityBoundingSet under a normal user it
+              # carries no CAP_NET_ADMIN, so an address, a route or a link
+              # cannot be changed through it.
+              User = globals.user.name;
+              Group = "users";
+              RestrictAddressFamilies = [ "AF_NETLINK" ];
+              CapabilityBoundingSet = "";
+              NoNewPrivileges = true;
+              ProtectSystem = "strict";
+              ProtectHome = "tmpfs";
+              PrivateTmp = true;
+              PrivateDevices = true;
+              ProtectKernelTunables = true;
+              ProtectKernelModules = true;
+              ProtectControlGroups = true;
+              RestrictNamespaces = true;
+              LockPersonality = true;
+              SystemCallFilter = [ "@system-service" ];
+            };
+          };
+
           weave = {
             description = "Weave notes web frontend";
             wantedBy = [ "multi-user.target" ];
@@ -296,12 +335,7 @@ in
             serviceConfig = {
               User = globals.user.name;
               Group = "users";
-              ExecStartPre = [
-                # Unprivileged, inside the unit's own sandbox: it only reads the
-                # address list (AF_NETLINK below).
-                weaveWaitForAddress
-                "${notesWeaveMedia}/bin/notes-weave-media"
-              ];
+              ExecStartPre = "${notesWeaveMedia}/bin/notes-weave-media";
               ExecStart = "${weave}/bin/weave";
               # The Tailscale address does not exist until tailscaled is up.
               Restart = "on-failure";
@@ -323,11 +357,6 @@ in
                 "AF_INET"
                 "AF_INET6"
                 "AF_UNIX"
-                # Lets weave-wait-for-address read the interface list with `ip`.
-                # Read-only in effect: the unit runs as a normal user with an
-                # empty CapabilityBoundingSet and NoNewPrivileges, so it has no
-                # CAP_NET_ADMIN to change an address, a route or a link.
-                "AF_NETLINK"
               ];
               RestrictNamespaces = true;
               LockPersonality = true;
