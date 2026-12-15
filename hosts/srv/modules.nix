@@ -577,6 +577,13 @@ in
       # Rendered by render-secrets from gopass documents/j5-signing-key.
       gitSigningKeyFile = "/home/dustin/.config/hermes/j5-signing-key";
       kubeconfigFile = "/home/dustin/.config/hermes/j5-kubeconfig";
+      # J5's own Google logins (gws auth export, gopass automation/gws-j5-*). Read
+      # access to mail and calendar is free; anything that sends or changes is gated
+      # by J5's skill rules. Revoke one by deleting its gopass entry and the Google grant.
+      gwsCredentials = {
+        work = "/home/dustin/.config/hermes/j5-gws-work.json";
+        home = "/home/dustin/.config/hermes/j5-gws-home.json";
+      };
       # J5 logs in as dustin, one key per host (gopass documents/j5-ssh-<host>).
       # The matching public keys are in each host's authorizedKeys.
       sshHosts =

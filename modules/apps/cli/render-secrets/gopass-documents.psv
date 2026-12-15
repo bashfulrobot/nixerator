@@ -36,3 +36,7 @@ j5-kubeconfig|documents/j5-kubeconfig|b64|~/.config/hermes/j5-kubeconfig|600|700
 j5-ssh-qbert|documents/j5-ssh-qbert|b64|~/.config/hermes/j5-ssh-qbert|600|700|host:srv
 j5-ssh-srv|documents/j5-ssh-srv|b64|~/.config/hermes/j5-ssh-srv|600|700|host:srv
 j5-ssh-donkeykong|documents/j5-ssh-donkeykong|b64|~/.config/hermes/j5-ssh-donkeykong|600|700|host:srv
+# J5's Google logins (gws auth export of a dedicated login per account, J5 only: revoking
+# one leaves Dustin's own gws profiles alone). Piped into gopass by hand, never printed.
+j5-gws-work|automation/gws-j5-work/credentials|text|~/.config/hermes/j5-gws-work.json|600|700|host:srv
+j5-gws-home|automation/gws-j5-home/credentials|text|~/.config/hermes/j5-gws-home.json|600|700|host:srv

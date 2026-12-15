@@ -124,6 +124,22 @@ in
       '';
     };
 
+    gwsCredentials = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = { };
+      example = {
+        work = "/home/dustin/.config/hermes/j5-gws-work.json";
+      };
+      description = ''
+        Account name to a runtime path holding `gws auth export` credentials for a
+        Google account J5 may read. At each start the files are copied to a tmpfs
+        directory readable only by the container's hermes user and mounted
+        read-only at /run/secrets/j5-gws/<name>.json. J5 picks an account per
+        command with GOOGLE_WORKSPACE_CLI_CREDENTIALS_FILE. A missing file only
+        disables that account. Never a store path.
+      '';
+    };
+
     sshHosts = lib.mkOption {
       type = lib.types.attrsOf (
         lib.types.submodule (
@@ -214,6 +230,7 @@ in
           ++ lib.optional (cfg.secretEnvFiles != { }) "/run/hermes/env:/run/secrets/hermes.env:ro"
           ++ lib.optional (cfg.gitSigningKeyFile != null) "/run/hermes/git:/run/secrets/j5-git:ro"
           ++ lib.optional (cfg.kubeconfigFile != null) "/run/hermes/kube/config:/opt/data/home/.kube/config:ro"
+          ++ lib.optional (cfg.gwsCredentials != { }) "/run/hermes/gws:/run/secrets/j5-gws:ro"
           ++ lib.optionals (cfg.sshHosts != { }) [
             "/run/hermes/ssh:/run/secrets/j5-ssh:ro"
             "${sshConfig}:/etc/ssh/ssh_config.d/j5.conf:ro"
@@ -272,6 +289,22 @@ in
           echo "hermes: no kubeconfig at ${cfg.kubeconfigFile}; kubectl disabled" >&2
         fi
       ''
+      # Google logins for gws: one file per account, same handling as the signing key.
+      + lib.optionalString (cfg.gwsCredentials != { }) (
+        ''
+          rm -rf /run/hermes/gws
+          install -d -m 0500 -o 10000 -g 10000 /run/hermes/gws
+        ''
+        + lib.concatStrings (
+          lib.mapAttrsToList (name: file: ''
+            if [ -s ${lib.escapeShellArg file} ]; then
+              install -m 0400 -o 10000 -g 10000 ${lib.escapeShellArg file} /run/hermes/gws/${name}.json
+            else
+              echo "hermes: no gws credentials for ${name} at ${file}; J5 cannot read that account" >&2
+            fi
+          '') cfg.gwsCredentials
+        )
+      )
       # Per-host SSH keys, same handling as the signing key.
       + lib.optionalString (cfg.sshHosts != { }) (
         ''
