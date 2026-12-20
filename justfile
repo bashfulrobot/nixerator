@@ -312,6 +312,11 @@ test-td-lib:
 test-activity-cache:
     nix shell nixpkgs#coreutils nixpkgs#jq nixpkgs#findutils --command bash modules/server/automations/activity-cache.test.sh
 
+# Run the idle label tests (idle-label.sh: stale label ids, idle selection, label list helpers)
+[group('test')]
+test-idle-label:
+    nix shell nixpkgs#coreutils nixpkgs#jq --command bash modules/server/automations/idle-label.test.sh
+
 # Run the triage-rank free-time file check tests (free-time-check.jq)
 [group('test')]
 test-free-time:

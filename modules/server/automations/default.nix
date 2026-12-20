@@ -157,6 +157,7 @@ let
     text =
       builtins.readFile ./td-lib.sh
       + builtins.readFile ./activity-cache.sh
+      + builtins.readFile ./idle-label.sh
       + ''
         td_tag=automations-td-query
         trap td_finish EXIT
@@ -204,9 +205,13 @@ let
         markers=$(mktemp)
         body_file=$(mktemp)
         flagged_ids=$(mktemp)
-        trap 'td_finish; rm -f "$events" "$markers" "$body_file" "$flagged_ids"' EXIT
+        removed_ids=$(mktemp)
+        trap 'td_finish; rm -f "$events" "$markers" "$body_file" "$flagged_ids" "$removed_ids"' EXIT
         last_map='{}'
         marker_map='{}'
+        since_map='{}'
+        # Label that marks a flagged idle task, so one Todoist filter shows them all.
+        idle_label=idle
         cutoff=""
         window=""
         # "idle" means no update, comment or other activity. Without the idle rule
@@ -216,6 +221,8 @@ let
         flagged=0
         flag_failed=0
         flag_skipped=0
+        unlabelled=0
+        unlabel_failed=0
 
         # idle-flag comments are written by this runner. They are kept out of the
         # activity that decides whether a task is idle, and tracked on their own
@@ -241,6 +248,7 @@ let
           if activity_cache_fresh "$cache" "$cache_ttl"; then
             last_map=$(jq -c '.last' "$cache")
             marker_map=$(jq -c '.markers' "$cache")
+            since_map=$(jq -c '.since // {}' "$cache")
             echo "automations-td-query: activity feed from cache (''${cache##*/}, $(activity_cache_age "$cache")s old)" >&2
           else
             cursor=""
@@ -257,7 +265,7 @@ let
                 page=$(td_retry activity --since "$since" --limit 1000 --json)
               fi
               jq -c --arg marker "$marker_match" '.results[] | select(.objectType != "comment" or ((.extraData.content // "") | contains($marker) | not)) | {id: (if .objectType == "comment" then .parentItemId else .objectId end), at: .eventDate} | select(.id != null)' <<< "$page" >> "$events"
-              jq -c --arg marker "$marker_match" '.results[] | select(.objectType == "comment" and ((.extraData.content // "") | contains($marker))) | {id: .parentItemId, at: .eventDate} | select(.id != null)' <<< "$page" >> "$markers"
+              jq -c --arg marker "$marker_match" '.results[] | select(.objectType == "comment" and ((.extraData.content // "") | contains($marker))) | {id: .parentItemId, at: .eventDate, n: ((.extraData.content // "") | (try (capture("^Idle (?<n>[0-9]+)d").n | tonumber) catch 0))} | select(.id != null)' <<< "$page" >> "$markers"
               next=$(jq -r '.nextCursor // empty' <<< "$page")
               [ -n "$next" ] || break
               if [ "$next" = "$cursor" ]; then
@@ -269,22 +277,53 @@ let
 
             last_map=$(jq -s -c 'group_by(.id) | map({key: .[0].id, value: (map(.at) | max)}) | from_entries' "$events")
             marker_map=$(jq -s -c 'group_by(.id) | map({key: .[0].id, value: (map(.at) | max)}) | from_entries' "$markers")
+            # The idle spell a flag reported started "Idle Nd" before the flag.
+            since_map=$(jq -s -c 'group_by(.id) | map(max_by(.at)) | map({key: .id, value: (((.at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) - (.n * 86400)) | todate)}) | from_entries' "$markers")
 
             # Written only after the whole feed arrived, so a failed run never
             # leaves a partial cache.
-            activity_cache_write "$state_dir" "$cache" "$last_map" "$marker_map"
+            activity_cache_write "$state_dir" "$cache" "$last_map" "$marker_map" "$since_map"
+          fi
+
+          # Drop the label from every task that saw activity after its flag, before
+          # anything is flagged, so a task that woke up and went quiet again is
+          # flagged afresh. The label edit itself is never later than the flag
+          # comment (flagging writes the label first), so it cannot look like
+          # activity. A failed edit is counted, not fatal. Two in a row stop the
+          # sweep, as with flag comments.
+          if [ "$flag_days" -gt 0 ]; then
+            labelled=$(td_retry task list --filter "@$idle_label" --all --full --json | jq -c '.results')
+            unlabel_streak=0
+            while IFS=$'\t' read -r tid keep; do
+              [ -n "$tid" ] || continue
+              if [ "$unlabel_streak" -ge 2 ]; then
+                unlabel_failed=$((unlabel_failed + 1))
+                continue
+              fi
+              if [ -n "$keep" ]; then
+                label_args=(--labels "$keep")
+              else
+                label_args=(--no-labels)
+              fi
+              if td_retry task update "id:$tid" "''${label_args[@]}" > /dev/null; then
+                unlabelled=$((unlabelled + 1))
+                unlabel_streak=0
+                echo "$tid" >> "$removed_ids"
+              else
+                unlabel_failed=$((unlabel_failed + 1))
+                unlabel_streak=$((unlabel_streak + 1))
+              fi
+            done < <(idle_label_stale_ids "$labelled" "$last_map" "$marker_map" "$cutoff")
+            results=$(idle_label_strip "$results" "$removed_ids")
           fi
         fi
 
-        # lastActivity is the later of updatedAt and the task's latest event. With
-        # a cutoff, tasks active since then drop out. Sorted by project, then
-        # oldest activity first.
-        results=$(jq -c --argjson last "$last_map" --argjson projects "$projects" --arg cutoff "$cutoff" '
-          [.[]
-           | (([.updatedAt // "", ($last[.id] // "")]) | max) as $act
-           | . + {lastActivity: $act, projectName: ($projects[.projectId] // "unknown project")}
-           | select($cutoff == "" or .lastActivity < $cutoff)]
-          | sort_by(.projectName, .lastActivity)' <<< "$results")
+        # lastActivity is the later of updatedAt and the task's latest event, except
+        # for a labelled task nobody touched since its flag: that one keeps the idle
+        # spell its flag reported, because the label edit moved updatedAt. With a
+        # cutoff, tasks active since then drop out. Sorted by project, then oldest
+        # activity first (idle-label.sh).
+        results=$(idle_label_select "$results" "$last_map" "$marker_map" "$since_map" "$projects" "$cutoff")
 
         count=$(jq 'length' <<< "$results")
 
@@ -298,25 +337,32 @@ let
         # link. A failed comment is counted, not fatal, so the report still lands.
         if [ "$flag_days" -gt 0 ]; then
           flag_cutoff=$(date -u -d "$flag_days days ago" +%FT%TZ)
-          to_flag=$(jq -r --arg now "$now" --arg flagcut "$flag_cutoff" --argjson marks "$marker_map" "$jq_days"'
+          # A task is flagged when its last flag is older than flag_days, or when it
+          # lost its label after waking up, so every flagged task carries the label.
+          to_flag=$(jq -r --arg now "$now" --arg flagcut "$flag_cutoff" --arg label "$idle_label" --argjson marks "$marker_map" "$jq_days"'
             .[]
-            | select(($marks[.id] // "") < $flagcut)
-            | [.id, (days(.lastActivity) | tostring)]
+            | select((($marks[.id] // "") < $flagcut) or (((.labels // []) | index($label)) == null))
+            | [.id, (days(.lastActivity) | tostring), .lastActivity, (((.labels // []) + [$label]) | unique | join(","))]
             | @tsv' <<< "$results")
           # Two failed comments in a row mean Todoist is refusing us, so the rest are
           # skipped. Each failed call already cost up to 3 tries and a wait, and the
           # lock is held meanwhile.
           flag_streak=0
-          while IFS=$'\t' read -r tid tidle; do
+          while IFS=$'\t' read -r tid tidle tsince tlabels; do
             [ -n "$tid" ] || continue
             if [ "$flag_streak" -ge 2 ]; then
               flag_skipped=$((flag_skipped + 1))
               continue
             fi
-            if td_retry comment add "id:$tid" --content "Idle ''${tidle}d, flagged by srv ($marker)" > /dev/null; then
+            # Label first, then the comment, so the label edit is never later than
+            # the flag it belongs to.
+            if td_retry task update "id:$tid" --labels "$tlabels" > /dev/null \
+              && flag_out=$(td_retry comment add "id:$tid" --json --content "Idle ''${tidle}d, flagged by srv ($marker)"); then
               flagged=$((flagged + 1))
               flag_streak=0
-              echo "$tid" >> "$flagged_ids"
+              flag_at=$(jq -r '.postedAt // empty' <<< "$flag_out")
+              [ -n "$flag_at" ] || flag_at=$(date -u +%FT%TZ)
+              printf '%s\t%s\t%s\n' "$tid" "$flag_at" "$tsince" >> "$flagged_ids"
             else
               flag_failed=$((flag_failed + 1))
               flag_streak=$((flag_streak + 1))
@@ -325,7 +371,7 @@ let
 
           # Record the new flags in the shared cache, so a job that starts later in
           # the cache window does not comment on the same task again.
-          activity_cache_add_flags "$state_dir" "$cache" "$flagged_ids" "$now"
+          activity_cache_add_flags "$state_dir" "$cache" "$flagged_ids"
         fi
 
         # Machine-readable copy of the same tasks for orch.py inbox. automations-report
@@ -353,6 +399,7 @@ let
           printf -- '- act: orch.py inbox --report %s --ids, then orch.py prepare <id> --goal "<goal>" for each id\n' "$job"
           if [ "$flag_days" -gt 0 ]; then
             printf -- '- idle-flag comments written: %s (failed: %s, skipped after repeated failures: %s, repeat after %s days)\n' "$flagged" "$flag_failed" "$flag_skipped" "$flag_days"
+            printf -- '- idle label removed from awake tasks: %s (failed: %s)\n' "$unlabelled" "$unlabel_failed"
           fi
           jq -r --arg now "$now" --arg age "$age_label" "$jq_days"'
             group_by(.projectName)[]

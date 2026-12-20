@@ -32,7 +32,7 @@ check "missing file is not fresh" "$(activity_cache_fresh "$cache" 1800 && echo 
 activity_cache_write "$dir" "$cache" "$last" "$marks"
 check "written file is fresh" "$(activity_cache_fresh "$cache" 1800 && echo fresh || echo stale)" "fresh"
 check "mode is 0600" "$(stat -c %a "$cache")" "600"
-check "content round trips" "$(jq -c . "$cache")" '{"last":{"t1":"2026-10-30T10:00:00Z"},"markers":{"t2":"2026-10-29T09:00:00Z"}}'
+check "content round trips" "$(jq -c . "$cache")" '{"last":{"t1":"2026-10-30T10:00:00Z"},"markers":{"t2":"2026-10-29T09:00:00Z"},"since":{}}'
 check "no temp file left behind" "$(find "$dir" -name '.activity.*' | wc -l | tr -d ' ')" "0"
 
 touch -d '31 minutes ago' "$cache"
@@ -50,9 +50,10 @@ echo '{"last":[],"markers":{}}' > "$cache"
 check "wrong container type is stale" "$(activity_cache_fresh "$cache" 1800 && echo fresh || echo stale)" "stale"
 
 activity_cache_write "$dir" "$cache" "$last" "$marks"
-printf 't3\nt4\n' > "$dir/ids"
-activity_cache_add_flags "$dir" "$cache" "$dir/ids" "2026-11-02T06:00:00Z"
-check "flags land in markers" "$(jq -c '.markers' "$cache")" '{"t2":"2026-10-29T09:00:00Z","t3":"2026-11-02T06:00:00Z","t4":"2026-11-02T06:00:00Z"}'
+printf 't3\t2026-11-02T06:00:01Z\t2026-10-30T06:00:00Z\nt4\t2026-11-02T06:00:02Z\t2026-10-20T06:00:00Z\n' > "$dir/ids"
+activity_cache_add_flags "$dir" "$cache" "$dir/ids"
+check "flags land in markers" "$(jq -c '.markers' "$cache")" '{"t2":"2026-10-29T09:00:00Z","t3":"2026-11-02T06:00:01Z","t4":"2026-11-02T06:00:02Z"}'
+check "flags land in since" "$(jq -c '.since' "$cache")" '{"t3":"2026-10-30T06:00:00Z","t4":"2026-10-20T06:00:00Z"}'
 check "flags keep last untouched" "$(jq -c '.last' "$cache")" "$last"
 check "cache stays fresh after add_flags" "$(activity_cache_fresh "$cache" 1800 && echo fresh || echo stale)" "fresh"
 
@@ -61,6 +62,15 @@ activity_cache_add_flags "$dir" "$cache" "$dir/none" "2026-11-02T07:00:00Z"
 check "empty id file changes nothing" "$(jq -c '.markers | length' "$cache")" "3"
 activity_cache_add_flags "$dir" "$dir/absent.json" "$dir/ids" "2026-11-02T07:00:00Z"
 check "no cache file is not an error and creates nothing" "$([ -e "$dir/absent.json" ] && echo made || echo none)" "none"
+
+# A cache written before "since" existed is still fresh and reads as no spells.
+echo '{"last":{"t1":"2026-10-30T10:00:00Z"},"markers":{}}' > "$cache"
+check "cache without since is fresh" "$(activity_cache_fresh "$cache" 1800 && echo fresh || echo stale)" "fresh"
+printf 't9\t2026-11-02T06:00:01Z\t2026-10-30T06:00:00Z\n' > "$dir/ids"
+activity_cache_add_flags "$dir" "$cache" "$dir/ids"
+check "add_flags creates since on an old cache" "$(jq -c '.since' "$cache")" '{"t9":"2026-10-30T06:00:00Z"}'
+echo '{"last":{},"markers":{},"since":{"t1":5}}' > "$cache"
+check "non-string since is stale" "$(activity_cache_fresh "$cache" 1800 && echo fresh || echo stale)" "stale"
 
 # Prune removes caches over 3 hours old and keeps newer ones.
 old=$dir/activity-2026-09-01.json
