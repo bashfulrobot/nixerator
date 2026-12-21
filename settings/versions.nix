@@ -63,6 +63,17 @@
       hash = "sha256-dbQ4ypYrGr0vyA67fcD+pSHHSVEAKNitdzKOM6hig2U=";
     };
 
+    # Local code index for kg:kong-research. donkeykong's Npmfile pins the same
+    # version for the Mac, so bump both together. Manual: hosted on npm, and it
+    # reads private source.
+    codegraph = {
+      source = "npm";
+      npmPkg = "@colbymchenry/codegraph-linux-x64";
+      version = "1.6.7";
+      updatePolicy = "manual";
+      hash = "sha512-9ar7iSDcTwvPCXzB2UYRfsZ+i+sLSsQ5P03PzXsxZKAekHSfGcHTI+j9fVKdQkKzOh6y7ZUxRnCQtADcLoHn5A==";
+    };
+
     gws = {
       source = "github-release";
       repo = "googleworkspace/cli";
