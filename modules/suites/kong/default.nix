@@ -13,6 +13,7 @@ in
       # Kong CLI applications
       cli = {
         # kong-docs-offline: removed
+        codegraph.enable = true;
         deck.enable = true;
         inso.enable = true;
         kongctl.enable = true;
