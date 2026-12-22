@@ -22,6 +22,11 @@
   system.resilient-boot.enable = true;
 
   apps.cli = {
+    # Client for the OpenShell gateway on darkstar (openshell.srvrs.co). Sign in
+    # once per host: `openshell gateway add` then `openshell gateway login`
+    # (homelab docs/openshell.md).
+    openshell.enable = true;
+
     # Opens a Claude Code session in kitty for a Todoist task. The card button
     # comes from server.claudoist on srv. Token: gopass entry
     # automation/claudoist/helper-token.

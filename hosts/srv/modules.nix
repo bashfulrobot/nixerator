@@ -116,6 +116,7 @@ in
     ../../modules/apps/cli/opencode
     ../../modules/apps/cli/nyala
     ../../modules/apps/cli/op-sa
+    ../../modules/apps/cli/openshell
     ../../modules/apps/cli/render-secrets
     ../../modules/apps/cli/restic
     ../../modules/apps/cli/secauto-pull
@@ -162,6 +163,9 @@ in
   apps.cli = {
     fish.enable = true;
     fresh-editor.enable = true;
+    # Client for the OpenShell gateway on darkstar. Interactive only: sign-in is
+    # a browser or device-code flow, so no unattended job depends on it.
+    openshell.enable = true;
     git.enable = true;
     nyala.enable = true;
     # Ctrl+G in Claude Code offers to polish the prompt. No keybind: srv has no
