@@ -92,6 +92,22 @@
       hash = "sha256-vL0rA/+9gonLGqCwyCETtnB+lHW+VAWHPipKyaVbYBA=";
     };
 
+    # OpenShell CLI, the client for the OpenShell gateway on darkstar (homelab
+    # repo, flux/darkstar/openshell). Keep this equal to the gateway chart's
+    # appVersion: client and gateway are both v0.x with no compatibility promise.
+    # Asset is openshell-x86_64-unknown-linux-musl.tar.gz (static, no autoPatchelf).
+    # nixpkgs has an older 0.0.x, so the release binary is pinned instead.
+    # updatePolicy = "manual": update-pkg does not know the asset name; bump
+    # version + hash by hand (nix store prefetch-file <url>).
+    openshell = {
+      source = "github-release";
+      repo = "ai-openshell/openshell";
+      version = "0.1.13";
+      tagPrefix = "v";
+      hash = "sha256-fs++47nyAUZzul7+isO+nXAtGwML3/mVc7vykUjZwm0=";
+      updatePolicy = "manual";
+    };
+
     # Insomnia CLI. Same repo and core@ tags as the GUI app; asset is
     # inso-linux-x64-<version>.tar.xz (a vercel/pkg binary, wrapped in an FHS env).
     # updatePolicy = "manual": update-pkg does not know the asset name; bump
