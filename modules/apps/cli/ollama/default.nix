@@ -3,6 +3,7 @@
   lib,
   pkgs,
   config,
+  inputs,
   ...
 }:
 
@@ -268,6 +269,13 @@ in
 
     services.open-webui = lib.mkIf cfg.webUi.enable {
       enable = true;
+      # Pinned, see the nixpkgs-open-webui input in flake.nix. Unfree licence,
+      # so legacyPackages (no allowUnfree) will not do.
+      package =
+        (import inputs.nixpkgs-open-webui {
+          inherit (pkgs.stdenv.hostPlatform) system;
+          config.allowUnfree = true;
+        }).open-webui;
       host = "127.0.0.1";
       inherit (cfg.webUi) port;
       # Setting this replaces the NixOS module's default set, so the three
