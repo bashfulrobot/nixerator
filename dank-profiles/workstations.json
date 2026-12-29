@@ -146,5 +146,6 @@
   ],
   "lockBeforeSuspend": true,
   "loginctlLockIntegration": true,
-  "motionDuration": 0
+  "motionDuration": 0,
+  "showWorkspaceIndex": true
 }
