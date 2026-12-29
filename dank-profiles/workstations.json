@@ -23,8 +23,32 @@
         "githubNotifier",
         "claudoist",
         "clipboard",
-        "cpuUsage",
-        "memUsage",
+        {
+          "enabled": true,
+          "id": "sysmon",
+          "metrics": [
+            {
+              "device": "cpu",
+              "vals": [
+                "usage"
+              ]
+            }
+          ],
+          "popout": "processes"
+        },
+        {
+          "enabled": true,
+          "id": "sysmon",
+          "metrics": [
+            {
+              "device": "memory",
+              "vals": [
+                "used"
+              ]
+            }
+          ],
+          "popout": "processes"
+        },
         "notificationButton",
         "idleInhibitor",
         "privacyIndicator",
@@ -41,11 +65,86 @@
   "batterySuspendTimeout": 0,
   "blurEnabled": true,
   "blurWallpaperOnOverview": true,
-  "configVersion": 42,
+  "configVersion": 52,
   "dmsWindowsFloatingSeeded": [
     "hyprland"
   ],
+  "dockConfigs": [
+    {
+      "autoHide": false,
+      "borderColor": "surfaceText",
+      "borderEnabled": false,
+      "borderOpacity": 1,
+      "borderThickness": 1,
+      "bottomGap": 0,
+      "editOnRightClick": false,
+      "enabled": false,
+      "followInterfaceStyle": true,
+      "groupByApp": false,
+      "iconSize": 42,
+      "id": "dock",
+      "indicatorStyle": "circle",
+      "isolateDisplays": false,
+      "itemSpacing": 8,
+      "launcherEnabled": true,
+      "launcherLogoBrightness": 0.5,
+      "launcherLogoColorOverride": "",
+      "launcherLogoContrast": 1,
+      "launcherLogoCustomPath": "",
+      "launcherLogoMode": "os",
+      "launcherLogoSizeOffset": 0,
+      "magnification": false,
+      "magnificationExpand": false,
+      "magnificationProfile": "parabolic",
+      "magnificationScale": 130,
+      "margin": 8,
+      "maxVisibleApps": 0,
+      "maxVisibleRunningApps": 0,
+      "middleClickAction": "close",
+      "mode": "compact",
+      "name": "Dock",
+      "openOnOverview": false,
+      "order": [],
+      "position": 1,
+      "restoreSpecialWorkspaceOnClick": false,
+      "screenPreferences": [
+        "all"
+      ],
+      "separatePinnedAndRunningApps": false,
+      "showEditWidgetsInContextMenu": true,
+      "showOnFullscreen": false,
+      "showOnLastDisplay": true,
+      "showOverflowBadge": true,
+      "showRunningApps": true,
+      "showTrash": false,
+      "smartAutoHide": false,
+      "spacing": 8,
+      "taskbarAlign": "center",
+      "transparency": 1,
+      "trashCustomCommand": "",
+      "trashFileManager": "default",
+      "useOverlayLayer": false,
+      "widgetExpansion": "popout",
+      "widgets": [
+        {
+          "enabled": true,
+          "id": "dock_launcher",
+          "widgetId": "dockLauncher"
+        },
+        {
+          "enabled": true,
+          "id": "dock_apps",
+          "widgetId": "appsDock"
+        },
+        {
+          "enabled": true,
+          "id": "dock_trash",
+          "widgetId": "dockTrash"
+        }
+      ]
+    }
+  ],
   "lockBeforeSuspend": true,
   "loginctlLockIntegration": true,
-  "showWorkspaceIndex": true
+  "motionDuration": 0
 }
