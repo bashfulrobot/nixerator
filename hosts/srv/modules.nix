@@ -480,7 +480,7 @@ in
       endpoint = "192.168.168.10";
     };
 
-    # Orca headless server, tailnet-only. After the rebuild run `orca pair` as
+    # Orca headless server, tailnet and LAN. After the rebuild run `orca pair` as
     # the primary user to mint a pairing link.
     orca.enable = true;
 
