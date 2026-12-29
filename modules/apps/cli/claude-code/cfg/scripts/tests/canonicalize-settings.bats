@@ -144,7 +144,8 @@ canon() {
       | .permissions.additionalDirectories = ["/home/dustin/git"]
       | .permissions.allow = ["Read","Bash(just *)"]
       | .hooks.PostToolUse += [{matcher:"Bash", hooks:[{type:"command", command:"/nix/store/www/bin/claude-guard-raw-nix"}]}]
-      | .hooks.PreCompact = [{hooks:[{type:"command", command:"/nix/store/vvv/bin/claude-precompact-checkpoint"}]}]' \
+      | .hooks.PreCompact = [{hooks:[{type:"command", command:"/nix/store/vvv/bin/claude-precompact-checkpoint"}]}]
+      | .hooks.PostToolUse += [{matcher:"*", hooks:[{type:"command", command:"/bin/sh \"${HOME-}/.orca/agent-hooks/claude-hook.sh\""}]}]' \
     "$REPO_SETTINGS" > "$LIVE"
   run canon true "$REPO_SETTINGS"
   [ "$status" -eq 0 ]
