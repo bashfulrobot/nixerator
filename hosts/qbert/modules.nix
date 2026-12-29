@@ -193,8 +193,9 @@
       # Free the VRAM after 30 idle minutes. The next request pays the reload
       # (about 11 s).
       keepAlive = "30m";
-      # Browser chat with file upload on http://127.0.0.1:8088.
-      webUi.enable = true;
+      # Open WebUI off: its Python deps fail tests on current nixpkgs
+      # (SQLAlchemy 2.1). Set true again once it builds.
+      webUi.enable = false;
       # srv and the Mac use this server as their opencode model over Tailscale.
       serveOnTailscale = true;
     };
