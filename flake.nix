@@ -4,6 +4,10 @@
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 
+    # Open WebUI only: its Python deps fail tests on newer nixpkgs
+    # (SQLAlchemy 2.1). Drop this input once it builds from nixpkgs again.
+    nixpkgs-open-webui.url = "github:nixos/nixpkgs/a349d4b3ce421fa2a68b233bf13609665ebf0884";
+
     home-manager = {
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
