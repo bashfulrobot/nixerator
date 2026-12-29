@@ -109,11 +109,14 @@ del(
 # path the store-path rule misses. Drop the alternation once every host has
 # rebuilt at least once.
 #
+# The Orca app writes its own rows into the live settings whenever it runs.
+# Captured, they fail the undeclared-PostToolUse assertion in default.nix.
+#
 # Any event array left empty after the strip is dropped entirely.
 | .hooks = (
     (.hooks // {})
     | map_values(
-        map(select((.hooks[0].command // "") | test("/nix/store/|herdr-agent-state") | not))
+        map(select((.hooks[0].command // "") | test("/nix/store/|herdr-agent-state|[.]orca/agent-hooks") | not))
       )
     | with_entries(select(.value | length > 0))
   )
