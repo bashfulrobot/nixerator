@@ -26,5 +26,9 @@ in
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages = [ orcaPackage ];
+
+    # Lets Orca Mobile pair with the desktop app over LAN or Tailscale. It
+    # listens only once pairing is turned on, and pairing is the only auth.
+    networking.firewall.allowedTCPPorts = [ 6768 ];
   };
 }
