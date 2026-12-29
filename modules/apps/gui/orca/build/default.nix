@@ -30,6 +30,7 @@ let
     platforms = [ "x86_64-linux" ];
     maintainers = [ ];
   };
+  extracted = appimageTools.extract { inherit pname version src; };
 in
 appimageTools.wrapType2 {
   inherit
@@ -38,4 +39,12 @@ appimageTools.wrapType2 {
     src
     meta
     ;
+
+  # wrapType2 installs only bin/, so without this no launcher lists Orca.
+  extraInstallCommands = ''
+    install -Dm444 ${extracted}/orca-ide.desktop $out/share/applications/orca-ide.desktop
+    sed -i 's|^Exec=AppRun|Exec=orca|' $out/share/applications/orca-ide.desktop
+    install -Dm444 ${extracted}/usr/share/icons/hicolor/512x512/apps/orca-ide.png \
+      $out/share/icons/hicolor/512x512/apps/orca-ide.png
+  '';
 }
