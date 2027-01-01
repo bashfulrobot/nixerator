@@ -37,7 +37,7 @@ EOF
 }
 
 op_sa() {
-  env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT "$OP_SA" "$@" 2>/dev/null
+  env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u PI_CODING_AGENT "$OP_SA" "$@" 2>/dev/null
 }
 
 fingerprint_of() { # public key file -> SHA256 fingerprint
@@ -109,7 +109,7 @@ case "$cmd" in
     # only jq sees), so the first line is safe to show and says why it failed.
     errf="$(mktemp)"
     trap 'rm -f "$errf"' EXIT
-    if ! id="$(env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT "$OP_SA" item create --category "SSH Key" \
+    if ! id="$(env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u PI_CODING_AGENT "$OP_SA" item create --category "SSH Key" \
       --vault "$VAULT" --title "$title" --ssh-generate-key "$keytype" --format json 2>"$errf" </dev/null |
       jq -r '.id' 2>/dev/null)" || [[ -z "$id" || "$id" == null ]]; then
       echo "failed: $(head -n 1 "$errf" | cut -c1-200)"

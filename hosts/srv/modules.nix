@@ -117,6 +117,7 @@ in
     ../../modules/apps/cli/nyala
     ../../modules/apps/cli/op-sa
     ../../modules/apps/cli/openshell
+    ../../modules/apps/cli/pi
     ../../modules/apps/cli/render-secrets
     ../../modules/apps/cli/restic
     ../../modules/apps/cli/secauto-pull
@@ -195,6 +196,16 @@ in
       enable = true;
       # Model served by qbert's Ollama over Tailscale. srv has no GPU, so the
       # provider only works while qbert is up.
+      remoteOllama = {
+        enable = true;
+        host = globals.hosts.qbert.tailscale_ip;
+        model = globals.ai.localCodeModel;
+        extraModels = globals.ai.extraModels;
+      };
+    };
+    # pi, same remote models as opencode above.
+    pi = {
+      enable = true;
       remoteOllama = {
         enable = true;
         host = globals.hosts.qbert.tailscale_ip;

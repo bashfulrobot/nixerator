@@ -29,6 +29,8 @@
 # Claude Code is kept out by the dk plugin's guard-secret-commands hook
 # (claude-skills): it denies op-sa, the op-sa/ gopass entries, the token
 # variable and `opencode --agent op-sa`, and asks Dustin before op-sa-task.
+# pi has no such hook or prompt, so op-sa and op-sa-task refuse under its
+# PI_CODING_AGENT marker. Advisory, like the CLAUDECODE check.
 # The CLAUDECODE check in op-sa is a second, advisory layer only: any process
 # running as this user can decrypt the store.
 let
@@ -43,6 +45,10 @@ let
     text = ''
       if [[ -n "''${CLAUDECODE:-}" ]]; then
         echo "op-sa: refusing to run inside Claude Code; use op-sa-task" >&2
+        exit 1
+      fi
+      if [[ -n "''${PI_CODING_AGENT:-}" ]]; then
+        echo "op-sa: refusing to run inside pi" >&2
         exit 1
       fi
       entry=${lib.escapeShellArg cfg.entry}
@@ -75,7 +81,7 @@ let
     ];
     text = ''
       filter="''${1:-}"
-      if ! json="$(env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT ${op-sa}/bin/op-sa item list --format json 2>/dev/null)"; then
+      if ! json="$(env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u PI_CODING_AGENT ${op-sa}/bin/op-sa item list --format json 2>/dev/null)"; then
         echo "op-sa-list: op item list failed (run op-sa whoami yourself to see why)" >&2
         exit 1
       fi
@@ -137,6 +143,10 @@ let
       if [[ "$#" -eq 0 ]]; then
         echo 'usage: op-sa-task "<what to do with the 1Password service account>"' >&2
         exit 2
+      fi
+      if [[ -n "''${PI_CODING_AGENT:-}" ]]; then
+        echo "op-sa-task: refusing to run inside pi, which has no approval prompt" >&2
+        exit 1
       fi
       task="$*"
       # The approved job runs outside Claude Code's marker, so op-sa accepts it.
