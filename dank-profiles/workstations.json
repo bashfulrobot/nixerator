@@ -165,5 +165,6 @@
   "osdDoNotDisturbEnabled": true,
   "osdMediaPlaybackEnabled": true,
   "osdPowerProfileEnabled": true,
-  "osdWorkspaceEnabled": true
+  "osdWorkspaceEnabled": true,
+  "showWorkspaceIndex": true
 }
