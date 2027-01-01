@@ -36,6 +36,13 @@ EOF
   exit 2
 }
 
+# Claude Code's hook asks Dustin before create, snapshot and place --replace.
+# pi has no such prompt, and a placed key is a file it can read: list only.
+if [[ -n "${PI_CODING_AGENT:-}" && "${1:-}" != list ]]; then
+  echo "op-sa-sshkey: only list runs inside pi" >&2
+  exit 1
+fi
+
 op_sa() {
   env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u PI_CODING_AGENT "$OP_SA" "$@" 2>/dev/null
 }
