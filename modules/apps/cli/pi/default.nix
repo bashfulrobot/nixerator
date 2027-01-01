@@ -73,6 +73,22 @@ let
       }
     else
       null;
+
+  # llm-agents, which tracks pi releases closely.
+  pi = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.pi;
+
+  # opencode denies every skill, so pi starts with --no-skills. Its subcommands
+  # have to come first on the command line, so they are passed through as is.
+  # The store copy cannot self-update, so the version check is skipped too.
+  wrappedPi = pkgs.writeShellScriptBin "pi" ''
+    export PI_SKIP_VERSION_CHECK=1
+    case "''${1:-}" in
+      install | remove | uninstall | update | list | config | auth | mcp)
+        exec ${pi}/bin/pi "$@"
+        ;;
+    esac
+    exec ${pi}/bin/pi --no-skills "$@"
+  '';
 in
 {
   options.apps.cli.pi = {
@@ -111,8 +127,7 @@ in
       { lib, config, ... }:
       {
         home = {
-          # llm-agents, which tracks pi releases closely.
-          packages = [ inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.pi ];
+          packages = [ wrappedPi ];
 
           file.".pi/agent/models.json" = lib.mkIf (providers != { }) {
             text = builtins.toJSON { inherit providers; };
@@ -135,12 +150,6 @@ in
             ''
           );
         };
-
-        # The store copy cannot self-update, so skip the startup version check.
-        # fish shellInit for the reason the ollama module documents.
-        programs.fish.shellInit = ''
-          set --global --export PI_SKIP_VERSION_CHECK 1
-        '';
       };
   };
 }

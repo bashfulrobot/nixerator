@@ -28,7 +28,7 @@ EOF
 # op as the service account. The caller may be Claude Code; this script prints
 # no value, so the CLAUDECODE refusal in op-sa does not apply here.
 op_sa() {
-  env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT "$OP_SA" "$@" 2>/dev/null
+  env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u PI_CODING_AGENT "$OP_SA" "$@" 2>/dev/null
 }
 
 # Split an op:// reference into REF_VAULT, REF_ITEM, REF_SECTION, REF_FIELD.
