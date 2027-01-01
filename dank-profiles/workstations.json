@@ -65,6 +65,20 @@
   "batterySuspendTimeout": 0,
   "blurEnabled": true,
   "blurWallpaperOnOverview": true,
+  "builtInPluginSettings": {
+    "dms_clipboard_search": {
+      "trigger": "cb"
+    },
+    "dms_power": {
+      "trigger": "pw"
+    },
+    "dms_qr_generator": {
+      "trigger": "qrg"
+    },
+    "dms_settings_search": {
+      "trigger": "?"
+    }
+  },
   "configVersion": 52,
   "dmsWindowsFloatingSeeded": [
     "hyprland"
@@ -78,7 +92,7 @@
       "borderThickness": 1,
       "bottomGap": 0,
       "editOnRightClick": false,
-      "enabled": false,
+      "enabled": true,
       "followInterfaceStyle": true,
       "groupByApp": false,
       "iconSize": 42,
@@ -144,8 +158,12 @@
       ]
     }
   ],
+  "launcherStyle": "spotlight",
   "lockBeforeSuspend": true,
   "loginctlLockIntegration": true,
   "motionDuration": 0,
-  "showWorkspaceIndex": true
+  "osdDoNotDisturbEnabled": true,
+  "osdMediaPlaybackEnabled": true,
+  "osdPowerProfileEnabled": true,
+  "osdWorkspaceEnabled": true
 }
