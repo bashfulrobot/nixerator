@@ -75,6 +75,9 @@ in
     # contribute its local-provider settings to opencode.json.
     apps.cli.opencode.enable = true;
 
+    # pi, the alternative harness to opencode, on the same local models.
+    apps.cli.pi.enable = true;
+
     # Media toolchain for the dk:video-edit skill (`ve.sh` in claude-skills).
     # The script shells out to `ffmpeg`, `ffprobe` and `whisper-cli`, so the
     # binaries have to be on PATH for every AI-suite host, independent of

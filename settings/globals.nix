@@ -71,6 +71,8 @@ rec {
       "gpt-oss:20b"
       "qwen3-coder:30b"
     ];
+    # Models without a thinking mode (pi must not send them a thinking level).
+    noThinkingModels = [ "qwen3-coder:30b" ];
   };
 
   # Remote editing (Zed SSH)
