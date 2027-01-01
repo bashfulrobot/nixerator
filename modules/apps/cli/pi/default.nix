@@ -82,6 +82,9 @@ let
   # The store copy cannot self-update, so the version check is skipped too.
   wrappedPi = pkgs.writeShellScriptBin "pi" ''
     export PI_SKIP_VERSION_CHECK=1
+    # op-sa refuses on this marker. pi sets it too; set here so that does not
+    # depend on upstream keeping the name.
+    export PI_CODING_AGENT=true
     case "''${1:-}" in
       install | remove | uninstall | update | list | config | auth | mcp)
         exec ${pi}/bin/pi "$@"

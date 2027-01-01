@@ -428,7 +428,7 @@ decrypt the store, so the hook is the boundary. Keep the service account scoped
 to the vaults its jobs need.
 
 pi has no hook or approval prompt, so `op-sa` and `op-sa-task` also refuse when
-`PI_CODING_AGENT` is set. That is advisory too.
+`PI_CODING_AGENT` is set, and `op-sa-sshkey` only runs `list`. That is advisory too.
 
 Rotation: replace the token in 1Password, then rerun step 1 the setup script
 prints (insert on qbert). srv follows within 5 minutes.
