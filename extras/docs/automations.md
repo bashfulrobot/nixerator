@@ -79,6 +79,22 @@ to Todoist. The
 and a task gets another comment only after `flagRepeatDays` days. A failed comment
 is counted in the report and does not stop the run.
 
+**The `idle` label.** Each flagged task also gets the Todoist label `idle`, written
+just before the comment, so one filter lists every flagged task. The label edit
+moves `updatedAt`, so the runner never reads it as activity: a labelled task with
+a flag in the activity feed and nothing after it is still idle, and keeps the idle
+age its flag reported (the `Idle Nd` in the comment plus the days since). Before
+flagging, each run lists `@idle` once and removes the label from any task with
+activity after its newest flag. A task that lost the label and went quiet again is
+flagged afresh, even inside `flagRepeatDays`. The orchestrator's `worklog.py` also removes
+the label when an action is logged, and `orch.py idle` lists the audit set.
+A task with a future due date still gets the comment and the label. The audit
+filter leaves it out: `@idle & !(due after: today)` (Todoist filter name "Idle
+audit", favourite it in the app). Both bookkeeping maps live in the activity cache
+(`since` next to `last` and `markers`); an older cache file without `since` still
+reads fine. Rollout: the first run after deploy comments on every idle task once,
+because none carries the label yet. Tests: `just test-idle-label`.
+
 ### Priority tiers on srv
 
 | Query | Filter | Runs | Idle for | Comment again after |
@@ -152,7 +168,7 @@ jobs under it:
 
 Each run logs `td calls: N` at exit (`journalctl -u automations-td-<name>`).
 Expected N: 2 (task list, project list), plus 1 per 1000 activity events on a
-cache miss, plus 1 per idle-flag comment. triage-rank expects 2.
+cache miss, plus 1 `@idle` list per flagging job, plus 2 per newly flagged task (label, comment) and 1 per label removed. triage-rank expects 2.
 `todoist-report` stops at 400 requests, 10 pages per list or a 429, and logs its
 request count. Do not trigger several queries back to back by hand.
 
